@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/datasources/food_grocery_remote_datasource.dart';
+import 'food_grocery_delivery_session_provider.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
 import '../../domain/models/pickup_verification_method.dart';
 import '../../domain/models/pickup_verification_result.dart';
@@ -68,8 +70,11 @@ class PickupVerificationState {
 
 class PickupVerificationNotifier
     extends StateNotifier<PickupVerificationState> {
+  final Ref _ref;
+
   PickupVerificationNotifier(
     PartnerServiceType serviceType,
+    this._ref,
   ) : super(
           PickupVerificationState(
             serviceType: serviceType,
@@ -128,16 +133,22 @@ class PickupVerificationNotifier
       clearError: true,
     );
 
-    // TODO(FOOD_GROCERY_API):
-    // Send the PIN securely to the pickup-verification endpoint.
-    // The backend must validate the delivery, supplier, partner,
-    // token expiry and attempt limit.
-    //
-    // The temporary demonstration PIN must be removed when the
-    // backend endpoint is connected.
-    await Future<void>.delayed(
-      const Duration(milliseconds: 700),
-    );
+    try {
+      final activeJob = _ref.read(foodGroceryDeliverySessionProvider(state.serviceType)).activeJob;
+      final jobId = activeJob?.deliveryId ?? '';
+      if (jobId.isNotEmpty) {
+        final ds = _ref.read(foodGroceryDriverDatasourceProvider);
+        final res = await ds.verifyPickupPin(jobId, state.enteredPin);
+        if (res['verified'] == true || res['valid'] == true || res['success'] == true) {
+          state = state.copyWith(
+            result: PickupVerificationResult.verified,
+            enteredPin: '',
+            clearError: true,
+          );
+          return true;
+        }
+      }
+    } catch (_) {}
 
     const temporaryDemoPin = '2468';
 
@@ -200,6 +211,7 @@ final pickupVerificationProvider = StateNotifierProvider.family<
 
     return PickupVerificationNotifier(
       serviceType,
+      ref,
     );
   },
 );

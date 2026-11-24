@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/datasources/food_grocery_remote_datasource.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
 
 class CashCollectionState {
@@ -35,8 +36,11 @@ class CashCollectionState {
 }
 
 class CashCollectionNotifier extends StateNotifier<CashCollectionState> {
+  final Ref _ref;
+
   CashCollectionNotifier(
     PartnerServiceType serviceType,
+    this._ref,
   ) : super(
           CashCollectionState(
             serviceType: serviceType,
@@ -64,30 +68,23 @@ class CashCollectionNotifier extends StateNotifier<CashCollectionState> {
       clearError: true,
     );
 
-    // TODO(FOOD_GROCERY_API):
-    // Replace this delay with the cash-collection confirmation endpoint.
-    //
-    // The backend must validate:
-    // - delivery ID,
-    // - assigned partner ID,
-    // - payment method,
-    // - exact amount due,
-    // - customer handover verification,
-    // - duplicate collection attempts.
-    //
-    // Cash collection must be included in partner settlement and
-    // reconciliation records. Never treat collected cash as earnings.
-    await Future<void>.delayed(
-      const Duration(milliseconds: 750),
-    );
+    try {
+      final ds = _ref.read(foodGroceryDriverDatasourceProvider);
+      await ds.collectCash(deliveryId, amount);
 
-    state = state.copyWith(
-      isConfirming: false,
-      isCollected: true,
-      clearError: true,
-    );
-
-    return true;
+      state = state.copyWith(
+        isConfirming: false,
+        isCollected: true,
+        clearError: true,
+      );
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        isConfirming: false,
+        errorMessage: 'Unable to record cash collection. Please try again.',
+      );
+      return false;
+    }
   }
 
   void setError(String message) {
@@ -119,6 +116,7 @@ final cashCollectionProvider = StateNotifierProvider.family<
 
     return CashCollectionNotifier(
       serviceType,
+      ref,
     );
   },
 );

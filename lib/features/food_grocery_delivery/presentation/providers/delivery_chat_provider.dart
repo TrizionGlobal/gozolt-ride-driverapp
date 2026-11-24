@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/socket_service.dart';
 import '../../domain/models/delivery_chat_message.dart';
 
 class DeliveryChatState {
@@ -28,11 +30,35 @@ class DeliveryChatState {
 }
 
 class DeliveryChatNotifier extends StateNotifier<DeliveryChatState> {
+  final Ref _ref;
+  StreamSubscription? _socketSub;
+
   DeliveryChatNotifier(
     this.deliveryId,
+    this._ref,
   ) : super(
           const DeliveryChatState(),
+        ) {
+    _socketSub = _ref
+        .read(socketServiceProvider)
+        .onFoodGroceryChatMessage
+        .listen((data) {
+      final msgText =
+          data['message']?.toString() ?? data['text']?.toString() ?? '';
+      if (msgText.isNotEmpty) {
+        addIncomingMessage(
+          DeliveryChatMessage(
+            id: data['id']?.toString() ??
+                'msg-${DateTime.now().millisecondsSinceEpoch}',
+            deliveryId: deliveryId,
+            message: msgText,
+            sentByPartner: false,
+            sentAt: DateTime.now(),
+          ),
         );
+      }
+    });
+  }
 
   final String deliveryId;
 
@@ -48,13 +74,11 @@ class DeliveryChatNotifier extends StateNotifier<DeliveryChatState> {
       clearError: true,
     );
 
-    // TODO(FOOD_GROCERY_CHAT_API):
-    // Replace this temporary delay with the delivery-chat endpoint or
-    // socket event. The backend must authorize the assigned partner
-    // against this delivery ID before accepting the message.
-    await Future<void>.delayed(
-      const Duration(milliseconds: 250),
-    );
+    try {
+      _ref
+          .read(socketServiceProvider)
+          .sendFoodGroceryChatMessage(deliveryId, message);
+    } catch (_) {}
 
     final localMessage = DeliveryChatMessage(
       id: 'local-${DateTime.now().microsecondsSinceEpoch}',
@@ -112,6 +136,12 @@ class DeliveryChatNotifier extends StateNotifier<DeliveryChatState> {
     );
   }
 
+  @override
+  void dispose() {
+    _socketSub?.cancel();
+    super.dispose();
+  }
+
   void clearMessages() {
     state = const DeliveryChatState();
   }
@@ -122,6 +152,7 @@ final deliveryChatProvider = StateNotifierProvider.autoDispose
   (ref, deliveryId) {
     return DeliveryChatNotifier(
       deliveryId,
+      ref,
     );
   },
 );

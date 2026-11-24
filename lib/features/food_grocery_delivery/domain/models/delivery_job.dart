@@ -114,4 +114,77 @@ class DeliveryJob {
       stage: stage ?? this.stage,
     );
   }
+
+  factory DeliveryJob.fromMap(Map<String, dynamic> map) {
+    final isCash = map['paymentMethod']?.toString().toUpperCase() == 'CASH';
+    final rawStage = map['stage']?.toString();
+    DeliveryJobStage stage = DeliveryJobStage.accepted;
+    if (rawStage != null) {
+      for (final s in DeliveryJobStage.values) {
+        if (s.name.toLowerCase() == rawStage.toLowerCase()) {
+          stage = s;
+          break;
+        }
+      }
+    }
+
+    final double? cashAmount = isCash
+        ? ((map['cashAmountToCollect'] as num?)?.toDouble() ??
+            (map['totalAmount'] as num?)?.toDouble() ??
+            0.0)
+        : null;
+
+    final serviceType =
+        map['serviceType']?.toString().contains('GROCERY') == true
+            ? PartnerServiceType.groceryDelivery
+            : PartnerServiceType.foodDelivery;
+
+    return DeliveryJob(
+      deliveryId: map['deliveryId']?.toString() ??
+          map['id']?.toString() ??
+          map['orderUuid']?.toString() ??
+          '',
+      orderId: map['formattedBookingId']?.toString() ??
+          map['orderReference']?.toString() ??
+          map['orderId']?.toString() ??
+          '',
+      serviceType: serviceType,
+      businessName: map['businessName']?.toString() ??
+          map['business']?['name']?.toString() ??
+          'Partner Store',
+      pickupAddress: map['pickupAddress']?.toString() ??
+          map['pickupArea']?.toString() ??
+          map['business']?['address']?.toString() ??
+          'Pickup Location',
+      businessPhone: map['businessPhone']?.toString() ??
+          map['business']?['phone']?.toString(),
+      customerName: map['customerName']?.toString() ??
+          map['user']?['firstName']?.toString() ??
+          'Customer',
+      customerPhone: map['customerPhone']?.toString() ??
+          map['user']?['phone']?.toString(),
+      deliveryAddress: map['deliveryAddress']?.toString() ??
+          map['customerDropArea']?.toString() ??
+          'Customer Address',
+      deliveryInstructions: map['deliveryInstructions']?.toString(),
+      paymentMethod:
+          isCash ? DeliveryPaymentMethod.cash : DeliveryPaymentMethod.card,
+      cashAmountToCollect: cashAmount,
+      packageCount: (map['packageCount'] as num?)?.toInt() ?? 1,
+      specialHandlingNote: map['specialHandlingNote']?.toString(),
+      estimatedEarning: (map['driverEarnings'] as num?)?.toDouble() ??
+          (map['estimatedEarning'] as num?)?.toDouble() ??
+          (map['driverEarning'] as num?)?.toDouble() ??
+          4.50,
+      pickupLatitude: (map['pickupLatitude'] as num?)?.toDouble() ?? 35.9122,
+      pickupLongitude: (map['pickupLongitude'] as num?)?.toDouble() ?? 14.5034,
+      deliveryLatitude: (map['deliveryLatitude'] as num?)?.toDouble() ??
+          (map['deliveryLat'] as num?)?.toDouble() ??
+          35.9059,
+      deliveryLongitude: (map['deliveryLongitude'] as num?)?.toDouble() ??
+          (map['deliveryLng'] as num?)?.toDouble() ??
+          14.4881,
+      stage: stage,
+    );
+  }
 }

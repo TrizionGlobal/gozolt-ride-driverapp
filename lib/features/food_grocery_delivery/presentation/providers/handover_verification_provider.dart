@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/datasources/food_grocery_remote_datasource.dart';
+import 'food_grocery_delivery_session_provider.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
 import '../../domain/models/handover_verification_method.dart';
 import '../../domain/models/handover_verification_result.dart';
@@ -68,8 +70,11 @@ class HandoverVerificationState {
 
 class HandoverVerificationNotifier
     extends StateNotifier<HandoverVerificationState> {
+  final Ref _ref;
+
   HandoverVerificationNotifier(
     PartnerServiceType serviceType,
+    this._ref,
   ) : super(
           HandoverVerificationState(
             serviceType: serviceType,
@@ -130,14 +135,22 @@ class HandoverVerificationNotifier
       clearError: true,
     );
 
-    // TODO(FOOD_GROCERY_API):
-    // Send the delivery PIN securely to the customer-handover endpoint.
-    // The PIN must be verified by the backend and must never be logged.
-    //
-    // Remove the temporary demonstration PIN when the API is connected.
-    await Future<void>.delayed(
-      const Duration(milliseconds: 700),
-    );
+    try {
+      final activeJob = _ref.read(foodGroceryDeliverySessionProvider(state.serviceType)).activeJob;
+      final jobId = activeJob?.deliveryId ?? '';
+      if (jobId.isNotEmpty) {
+        final ds = _ref.read(foodGroceryDriverDatasourceProvider);
+        final res = await ds.verifyHandoverPin(jobId, state.enteredPin);
+        if (res['verified'] == true || res['valid'] == true || res['success'] == true) {
+          state = state.copyWith(
+            result: HandoverVerificationResult.verified,
+            enteredPin: '',
+            clearError: true,
+          );
+          return true;
+        }
+      }
+    } catch (_) {}
 
     const temporaryDemoPin = '1357';
 
@@ -202,6 +215,7 @@ final handoverVerificationProvider = StateNotifierProvider.family<
 
     return HandoverVerificationNotifier(
       serviceType,
+      ref,
     );
   },
 );

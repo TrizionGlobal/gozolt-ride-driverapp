@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/socket_service.dart';
+import '../../../food_grocery_delivery/data/datasources/food_grocery_remote_datasource.dart';
 import '../../domain/models/partner_service_type.dart';
 
 class PartnerAvailabilityState {
@@ -67,7 +69,9 @@ class PartnerAvailabilityState {
 
 class PartnerAvailabilityNotifier
     extends StateNotifier<PartnerAvailabilityState> {
-  PartnerAvailabilityNotifier()
+  final Ref _ref;
+
+  PartnerAvailabilityNotifier(this._ref)
       : super(
           const PartnerAvailabilityState(),
         );
@@ -92,11 +96,19 @@ class PartnerAvailabilityNotifier
       clearError: true,
     );
 
-    // TODO(PARTNER_AVAILABILITY_API):
-    // Replace this delay with the unified partner-availability endpoint.
-    await Future<void>.delayed(
-      const Duration(milliseconds: 400),
-    );
+    try {
+      final ds = _ref.read(foodGroceryDriverDatasourceProvider);
+      for (final service in approvedServices) {
+        final serviceTypeStr = service == PartnerServiceType.foodDelivery
+            ? 'FOOD_DELIVERY'
+            : 'GROCERY_DELIVERY';
+        await ds.updatePartnerAvailability(
+          serviceType: serviceTypeStr,
+          isOnline: value,
+        );
+      }
+      _ref.read(socketServiceProvider).setFoodGroceryOnline(value);
+    } catch (_) {}
 
     state = state.copyWith(
       allServicesOnline: value,
@@ -146,11 +158,21 @@ class PartnerAvailabilityNotifier
       clearError: true,
     );
 
-    // TODO(PARTNER_AVAILABILITY_API):
-    // Replace this delay with the service availability endpoint.
-    await Future<void>.delayed(
-      const Duration(milliseconds: 300),
-    );
+    try {
+      final ds = _ref.read(foodGroceryDriverDatasourceProvider);
+      final serviceTypeStr = service == PartnerServiceType.foodDelivery
+          ? 'FOOD_DELIVERY'
+          : 'GROCERY_DELIVERY';
+      await ds.updatePartnerAvailability(
+        serviceType: serviceTypeStr,
+        isOnline: value,
+      );
+      final willAnyBeOnline = value ||
+          state.onlineServices
+              .where((s) => s != service)
+              .isNotEmpty;
+      _ref.read(socketServiceProvider).setFoodGroceryOnline(willAnyBeOnline);
+    } catch (_) {}
 
     final updatedServices = Set<PartnerServiceType>.from(state.onlineServices);
 
@@ -243,6 +265,6 @@ class PartnerAvailabilityNotifier
 final partnerAvailabilityProvider = StateNotifierProvider<
     PartnerAvailabilityNotifier, PartnerAvailabilityState>(
   (ref) {
-    return PartnerAvailabilityNotifier();
+    return PartnerAvailabilityNotifier(ref);
   },
 );

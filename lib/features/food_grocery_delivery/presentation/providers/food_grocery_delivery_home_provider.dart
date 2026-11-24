@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/socket_service.dart';
+import '../../data/datasources/food_grocery_remote_datasource.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
 import '../../domain/models/active_delivery_summary.dart';
 import '../../domain/models/delivery_today_summary.dart';
 import '../../domain/models/delivery_job_stage.dart';
+import 'incoming_delivery_request_provider.dart';
 
 class FoodGroceryDeliveryHomeState {
   const FoodGroceryDeliveryHomeState({
@@ -12,6 +16,7 @@ class FoodGroceryDeliveryHomeState {
     this.isUpdatingAvailability = false,
     this.activeDelivery,
     this.todaySummary = DeliveryTodaySummary.empty,
+    this.pendingIncomingOffer,
     this.errorMessage,
   });
 
@@ -20,6 +25,7 @@ class FoodGroceryDeliveryHomeState {
   final bool isUpdatingAvailability;
   final ActiveDeliverySummary? activeDelivery;
   final DeliveryTodaySummary todaySummary;
+  final Map<String, dynamic>? pendingIncomingOffer;
   final String? errorMessage;
 
   bool get hasActiveDelivery {
@@ -32,6 +38,8 @@ class FoodGroceryDeliveryHomeState {
     ActiveDeliverySummary? activeDelivery,
     bool clearActiveDelivery = false,
     DeliveryTodaySummary? todaySummary,
+    Map<String, dynamic>? pendingIncomingOffer,
+    bool clearPendingIncomingOffer = false,
     String? errorMessage,
     bool clearError = false,
   }) {
@@ -43,6 +51,9 @@ class FoodGroceryDeliveryHomeState {
       activeDelivery:
           clearActiveDelivery ? null : activeDelivery ?? this.activeDelivery,
       todaySummary: todaySummary ?? this.todaySummary,
+      pendingIncomingOffer: clearPendingIncomingOffer
+          ? null
+          : pendingIncomingOffer ?? this.pendingIncomingOffer,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
     );
   }
@@ -50,23 +61,69 @@ class FoodGroceryDeliveryHomeState {
 
 class FoodGroceryDeliveryHomeNotifier
     extends StateNotifier<FoodGroceryDeliveryHomeState> {
+  final Ref _ref;
+  StreamSubscription? _socketSub;
+
   FoodGroceryDeliveryHomeNotifier(
     PartnerServiceType serviceType,
+    this._ref,
   ) : super(
           FoodGroceryDeliveryHomeState(
             serviceType: serviceType,
-
-            // TODO(FOOD_GROCERY_API):
-            // Replace these demonstration values with today's server summary
             todaySummary: const DeliveryTodaySummary(
-              completedDeliveries: 3,
-              deliveryEarnings: 14.50,
-              pendingEarnings: 9.20,
-              cashCollected: 42.00,
+              completedDeliveries: 0,
+              deliveryEarnings: 0,
+              pendingEarnings: 0,
+              cashCollected: 0,
             ),
           ),
-        );
+        ) {
+    loadSummary();
+    _listenToSocketOffers();
+  }
+
+  void _listenToSocketOffers() {
+    _socketSub = _ref.read(socketServiceProvider).onFoodGroceryRequest.listen((data) {
+      final isGrocery = data['serviceType']?.toString().contains('GROCERY') == true;
+      final matchesThisService = isGrocery == (state.serviceType == PartnerServiceType.groceryDelivery);
+      if (matchesThisService && state.isOnline && !state.hasActiveDelivery) {
+        state = state.copyWith(pendingIncomingOffer: data);
+        _ref
+            .read(incomingDeliveryRequestProvider(state.serviceType).notifier)
+            .handleIncomingSocketOffer(data);
+      }
+    });
+  }
+
+  void clearPendingIncomingOffer() {
+    state = state.copyWith(clearPendingIncomingOffer: true);
+  }
+
   final Set<String> _recordedCompletedDeliveryIds = <String>{};
+
+  Future<void> loadSummary() async {
+    try {
+      final ds = _ref.read(foodGroceryDriverDatasourceProvider);
+      final serviceTypeStr = state.serviceType == PartnerServiceType.foodDelivery
+          ? 'FOOD_DELIVERY'
+          : 'GROCERY_DELIVERY';
+      final data = await ds.getDriverSummary(serviceTypeStr);
+      final today = data['todaySummary'] as Map<String, dynamic>? ?? data;
+      state = state.copyWith(
+        todaySummary: DeliveryTodaySummary(
+          completedDeliveries:
+              (today['completedDeliveries'] as num?)?.toInt() ?? 0,
+          deliveryEarnings:
+              (today['deliveryEarnings'] as num?)?.toDouble() ?? 0.0,
+          pendingEarnings:
+              (today['pendingEarnings'] as num?)?.toDouble() ?? 0.0,
+          cashCollected:
+              (today['cashCollected'] as num?)?.toDouble() ?? 0.0,
+        ),
+      );
+    } catch (_) {}
+  }
+
   Future<void> setOnline(bool value) async {
     if (state.isUpdatingAvailability || state.isOnline == value) {
       return;
@@ -77,17 +134,28 @@ class FoodGroceryDeliveryHomeNotifier
       clearError: true,
     );
 
-    // TODO(FOOD_GROCERY_API):
-    // Call the Food/Grocery delivery availability endpoint here
-    await Future<void>.delayed(
-      const Duration(milliseconds: 450),
-    );
+    try {
+      final ds = _ref.read(foodGroceryDriverDatasourceProvider);
+      final serviceTypeStr = state.serviceType == PartnerServiceType.foodDelivery
+          ? 'FOOD_DELIVERY'
+          : 'GROCERY_DELIVERY';
+      await ds.updatePartnerAvailability(
+        serviceType: serviceTypeStr,
+        isOnline: value,
+      );
+      _ref.read(socketServiceProvider).setFoodGroceryOnline(value);
 
-    state = state.copyWith(
-      isOnline: value,
-      isUpdatingAvailability: false,
-      clearError: true,
-    );
+      state = state.copyWith(
+        isOnline: value,
+        isUpdatingAvailability: false,
+        clearError: true,
+      );
+    } catch (e) {
+      state = state.copyWith(
+        isUpdatingAvailability: false,
+        errorMessage: 'Unable to update availability. Please try again.',
+      );
+    }
   }
 
   Future<void> toggleAvailability() async {
@@ -177,6 +245,12 @@ class FoodGroceryDeliveryHomeNotifier
       errorMessage: message,
     );
   }
+
+  @override
+  void dispose() {
+    _socketSub?.cancel();
+    super.dispose();
+  }
 }
 
 final foodGroceryDeliveryHomeProvider = StateNotifierProvider.family<
@@ -190,6 +264,6 @@ final foodGroceryDeliveryHomeProvider = StateNotifierProvider.family<
       'Delivery Home supports only Food or Grocery service types.',
     );
 
-    return FoodGroceryDeliveryHomeNotifier(serviceType);
+    return FoodGroceryDeliveryHomeNotifier(serviceType, ref);
   },
 );

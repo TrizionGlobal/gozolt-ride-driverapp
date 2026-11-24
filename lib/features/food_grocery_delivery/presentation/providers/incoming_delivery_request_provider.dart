@@ -2,10 +2,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/socket_service.dart';
+import '../../data/datasources/food_grocery_remote_datasource.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
 import '../../../partner_services/presentation/providers/partner_availability_provider.dart';
 import '../../domain/models/active_delivery_summary.dart';
-import '../../domain/models/delivery_job_stage.dart';
 import '../../domain/models/delivery_payment_method.dart';
 import '../../domain/models/incoming_delivery_request.dart';
 import 'food_grocery_delivery_home_provider.dart';
@@ -75,14 +76,24 @@ class IncomingDeliveryRequestState {
 
 class IncomingDeliveryRequestNotifier
     extends StateNotifier<IncomingDeliveryRequestState> {
+  final Ref _ref;
+
   IncomingDeliveryRequestNotifier({
     required this.serviceType,
     required this.onAccepted,
     required this.canAcceptRequest,
     required this.beginActiveWork,
-  }) : super(const IncomingDeliveryRequestState()) {
+    required Ref ref,
+  })  : _ref = ref,
+        super(const IncomingDeliveryRequestState()) {
+    _socketSub = _ref.read(socketServiceProvider).onFoodGroceryRequest.listen((data) {
+      if (canAcceptRequest()) {
+        handleIncomingSocketOffer(data);
+      }
+    });
+
     if (canAcceptRequest()) {
-      loadTemporaryRequest();
+      loadInitialOffer();
     } else {
       state = const IncomingDeliveryRequestState(
         outcome: DeliveryRequestOutcome.unavailable,
@@ -98,15 +109,73 @@ class IncomingDeliveryRequestNotifier
   final bool Function(String workId) beginActiveWork;
 
   Timer? _countdownTimer;
+  StreamSubscription? _socketSub;
 
-  void loadTemporaryRequest() {
+  Future<void> loadInitialOffer() async {
+    try {
+      final ds = _ref.read(foodGroceryDriverDatasourceProvider);
+      final offers = await ds.getDriverOffers();
+      if (offers.isNotEmpty && canAcceptRequest()) {
+        final matching = offers.firstWhere(
+          (o) {
+            final isG = o['serviceType']?.toString().contains('GROCERY') == true;
+            return isG == (serviceType == PartnerServiceType.groceryDelivery);
+          },
+          orElse: () => offers.first,
+        );
+        handleIncomingSocketOffer(matching);
+      }
+    } catch (_) {}
+  }
+
+  void handleIncomingSocketOffer(Map<String, dynamic> data) {
     _countdownTimer?.cancel();
-
+    final req = IncomingDeliveryRequest(
+      requestId: data['requestId']?.toString() ??
+          data['id']?.toString() ??
+          'REQ-${DateTime.now().millisecondsSinceEpoch}',
+      deliveryId:
+          data['id']?.toString() ?? data['deliveryId']?.toString() ?? '',
+      orderId: data['formattedBookingId']?.toString() ??
+          data['orderReference']?.toString() ??
+          data['orderId']?.toString() ??
+          '',
+      serviceType:
+          data['serviceType']?.toString().contains('GROCERY') == true
+              ? PartnerServiceType.groceryDelivery
+              : PartnerServiceType.foodDelivery,
+      businessName: data['businessName']?.toString() ??
+          data['business']?['name']?.toString() ??
+          'Gozolt Partner',
+      pickupArea: data['pickupArea']?.toString() ??
+          data['pickupAddress']?.toString() ??
+          'Pickup location',
+      customerDropArea: data['customerDropArea']?.toString() ??
+          data['deliveryAddress']?.toString() ??
+          'Customer dropoff',
+      distanceToPickupKm:
+          (data['distanceToPickupKm'] as num?)?.toDouble() ?? 1.5,
+      estimatedDeliveryDistanceKm:
+          (data['estimatedDeliveryDistanceKm'] as num?)?.toDouble() ?? 3.5,
+      estimatedMinutes: (data['estimatedMinutes'] as num?)?.toInt() ?? 25,
+      estimatedEarning: (data['driverEarnings'] as num?)?.toDouble() ??
+          (data['estimatedEarning'] as num?)?.toDouble() ??
+          5.50,
+      paymentMethod:
+          data['paymentMethod']?.toString().toUpperCase() == 'CASH'
+              ? DeliveryPaymentMethod.cash
+              : DeliveryPaymentMethod.card,
+      packageCount: (data['itemsCount'] as num?)?.toInt() ??
+          (data['packageCount'] as num?)?.toInt() ??
+          1,
+      cashAmountToCollect: (data['totalAmount'] as num?)?.toDouble() ??
+          (data['cashAmountToCollect'] as num?)?.toDouble() ??
+          0,
+    );
     state = IncomingDeliveryRequestState(
-      request: _temporaryRequestFor(serviceType),
+      request: req,
       secondsRemaining: 45,
     );
-
     _startCountdown();
   }
 
@@ -164,99 +233,50 @@ class IncomingDeliveryRequestNotifier
       clearError: true,
     );
 
-    // TODO(FOOD_GROCERY_API):
-    // Replace this delay with the accept-delivery endpoint
-    await Future<void>.delayed(
-      const Duration(milliseconds: 650),
-    );
+    try {
+      final ds = _ref.read(foodGroceryDriverDatasourceProvider);
+      final acceptedData = await ds.acceptJob(request.deliveryId);
 
-    if (!state.isAvailable) {
+      _countdownTimer?.cancel();
+      DeliveryJob deliveryJob;
+      if (acceptedData.isNotEmpty) {
+        deliveryJob = DeliveryJob.fromMap(acceptedData);
+      } else {
+        final details = await ds.getJobDetails(request.deliveryId);
+        deliveryJob = DeliveryJob.fromMap(details);
+      }
+
+      final workStarted = beginActiveWork(
+        deliveryJob.deliveryId,
+      );
+
+      if (!workStarted) {
+        state = state.copyWith(
+          isResponding: false,
+          outcome: DeliveryRequestOutcome.unavailable,
+          errorMessage:
+              'Another active job is already in progress. Complete it before accepting this delivery.',
+        );
+        return false;
+      }
+
+      onAccepted(deliveryJob);
+
+      state = state.copyWith(
+        secondsRemaining: 0,
+        isResponding: false,
+        outcome: DeliveryRequestOutcome.accepted,
+        clearError: true,
+      );
+
+      return true;
+    } catch (_) {
       state = state.copyWith(
         isResponding: false,
-        errorMessage: 'This delivery is no longer available.',
+        errorMessage: 'Unable to accept this delivery. Please try again.',
       );
       return false;
     }
-
-    _countdownTimer?.cancel();
-    final deliveryJob = _temporaryJobFor(request);
-
-    final workStarted = beginActiveWork(
-      deliveryJob.deliveryId,
-    );
-
-    if (!workStarted) {
-      state = state.copyWith(
-        isResponding: false,
-        outcome: DeliveryRequestOutcome.unavailable,
-        errorMessage:
-            'Another active job is already in progress. Complete it before accepting this delivery.',
-      );
-      return false;
-    }
-
-    onAccepted(deliveryJob);
-
-    state = state.copyWith(
-      secondsRemaining: 0,
-      isResponding: false,
-      outcome: DeliveryRequestOutcome.accepted,
-      clearError: true,
-    );
-
-    return true;
-  }
-
-  DeliveryJob _temporaryJobFor(
-    IncomingDeliveryRequest request,
-  ) {
-    if (request.isFoodDelivery) {
-      return DeliveryJob(
-        deliveryId: request.deliveryId,
-        orderId: request.orderId,
-        serviceType: request.serviceType,
-        businessName: request.businessName,
-        pickupAddress: '12 The Strand, Sliema, Malta',
-        businessPhone: '+356 2123 4567',
-        customerName: 'Justin Camilleri',
-        customerPhone: '+356 7900 1122',
-        deliveryAddress: 'Apartment 8, Triq ix-Xatt, Gzira, Malta',
-        deliveryInstructions: 'Use the rear entrance and call on arrival.',
-        paymentMethod: request.paymentMethod,
-        cashAmountToCollect: request.cashAmountToCollect,
-        packageCount: request.packageCount,
-        specialHandlingNote: 'Keep the food upright during delivery.',
-        estimatedEarning: request.estimatedEarning,
-        pickupLatitude: 35.9122,
-        pickupLongitude: 14.5034,
-        deliveryLatitude: 35.9059,
-        deliveryLongitude: 14.4881,
-        stage: DeliveryJobStage.accepted,
-      );
-    }
-
-    return DeliveryJob(
-      deliveryId: request.deliveryId,
-      orderId: request.orderId,
-      serviceType: request.serviceType,
-      businessName: request.businessName,
-      pickupAddress: 'Tower Road, Sliema, Malta',
-      businessPhone: '+356 2134 5678',
-      customerName: 'Justin Camilleri',
-      customerPhone: '+356 7900 1122',
-      deliveryAddress: "Flat 4, Triq San Gorg, St Julian's, Malta",
-      deliveryInstructions: 'Please call on arrival. Lift is available.',
-      paymentMethod: request.paymentMethod,
-      cashAmountToCollect: request.cashAmountToCollect,
-      packageCount: request.packageCount,
-      specialHandlingNote: 'Handle chilled and fragile items carefully.',
-      estimatedEarning: request.estimatedEarning,
-      pickupLatitude: 35.9107,
-      pickupLongitude: 14.5026,
-      deliveryLatitude: 35.9180,
-      deliveryLongitude: 14.4890,
-      stage: DeliveryJobStage.accepted,
-    );
   }
 
   void declineRequest() {
@@ -266,8 +286,13 @@ class IncomingDeliveryRequestNotifier
 
     _countdownTimer?.cancel();
 
-    // TODO(FOOD_GROCERY_API):
-    // Notify the backend that the partner declined the request
+    final deliveryId = state.request?.deliveryId;
+    if (deliveryId != null && deliveryId.isNotEmpty) {
+      try {
+        _ref.read(foodGroceryDriverDatasourceProvider).declineJob(deliveryId);
+      } catch (_) {}
+    }
+
     state = state.copyWith(
       secondsRemaining: 0,
       outcome: DeliveryRequestOutcome.declined,
@@ -286,47 +311,9 @@ class IncomingDeliveryRequestNotifier
     );
   }
 
-  IncomingDeliveryRequest _temporaryRequestFor(
-    PartnerServiceType type,
-  ) {
-    if (type == PartnerServiceType.foodDelivery) {
-      return const IncomingDeliveryRequest(
-        requestId: 'REQ-FOOD-10241',
-        deliveryId: 'DEL-FOOD-10241',
-        orderId: 'GOF-10241',
-        serviceType: PartnerServiceType.foodDelivery,
-        businessName: 'Harbour Pizza',
-        pickupArea: 'Sliema',
-        customerDropArea: 'Gżira',
-        distanceToPickupKm: 1.2,
-        estimatedDeliveryDistanceKm: 3.4,
-        estimatedMinutes: 25,
-        estimatedEarning: 5.20,
-        paymentMethod: DeliveryPaymentMethod.cash,
-        packageCount: 2,
-        cashAmountToCollect: 42.00,
-      );
-    }
-
-    return const IncomingDeliveryRequest(
-      requestId: 'REQ-GROCERY-20518',
-      deliveryId: 'DEL-GROCERY-20518',
-      orderId: 'GOG-20518',
-      serviceType: PartnerServiceType.groceryDelivery,
-      businessName: 'FreshMart Sliema',
-      pickupArea: 'Sliema',
-      customerDropArea: 'St Julian’s',
-      distanceToPickupKm: 1.8,
-      estimatedDeliveryDistanceKm: 4.1,
-      estimatedMinutes: 30,
-      estimatedEarning: 6.10,
-      paymentMethod: DeliveryPaymentMethod.card,
-      packageCount: 3,
-    );
-  }
-
   @override
   void dispose() {
+    _socketSub?.cancel();
     _countdownTimer?.cancel();
     super.dispose();
   }
@@ -338,6 +325,7 @@ final incomingDeliveryRequestProvider = StateNotifierProvider.autoDispose
   (ref, serviceType) {
     return IncomingDeliveryRequestNotifier(
       serviceType: serviceType,
+      ref: ref,
       canAcceptRequest: () {
         return ref
             .read(

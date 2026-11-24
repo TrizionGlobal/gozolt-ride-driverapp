@@ -1,5 +1,9 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/socket_service.dart';
+import '../../data/datasources/food_grocery_remote_datasource.dart';
+import 'food_grocery_delivery_session_provider.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
 import '../../domain/models/delivery_pickup_status.dart';
 
@@ -57,8 +61,12 @@ class DeliveryPickupStatusState {
 
 class DeliveryPickupStatusNotifier
     extends StateNotifier<DeliveryPickupStatusState> {
+  final Ref _ref;
+  StreamSubscription? _socketSub;
+
   DeliveryPickupStatusNotifier(
     PartnerServiceType serviceType,
+    this._ref,
   ) : super(
           DeliveryPickupStatusState(
             serviceType: serviceType,
@@ -66,7 +74,31 @@ class DeliveryPickupStatusNotifier
                 ? DeliveryPickupStatus.preparing
                 : DeliveryPickupStatus.pickingItems,
           ),
-        );
+        ) {
+    _socketSub = _ref.read(socketServiceProvider).onFoodGroceryPickupStatus.listen((data) {
+      final statusStr = data['pickupStatus']?.toString() ?? data['status']?.toString();
+      if (statusStr != null) {
+        _mapAndSetStatus(statusStr);
+      }
+    });
+  }
+
+  void _mapAndSetStatus(String statusStr) {
+    switch (statusStr.toUpperCase()) {
+      case 'PREPARING':
+        updateStatusFromApi(DeliveryPickupStatus.preparing);
+        break;
+      case 'PICKING_ITEMS':
+        updateStatusFromApi(DeliveryPickupStatus.pickingItems);
+        break;
+      case 'PACKING':
+        updateStatusFromApi(DeliveryPickupStatus.packing);
+        break;
+      case 'READY_FOR_PICKUP':
+        updateStatusFromApi(DeliveryPickupStatus.readyForPickup);
+        break;
+    }
+  }
 
   Future<void> refreshStatus() async {
     if (state.isRefreshing || state.isReadyForPickup) {
@@ -78,12 +110,20 @@ class DeliveryPickupStatusNotifier
       clearError: true,
     );
 
-    // TODO(FOOD_GROCERY_API):
-    // Replace this temporary delay and status advancement with the
-    // restaurant/store preparation-status endpoint or WebSocket event
-    await Future<void>.delayed(
-      const Duration(milliseconds: 650),
-    );
+    try {
+      final activeJob = _ref.read(foodGroceryDeliverySessionProvider(state.serviceType)).activeJob;
+      final jobId = activeJob?.deliveryId ?? '';
+      if (jobId.isNotEmpty) {
+        final ds = _ref.read(foodGroceryDriverDatasourceProvider);
+        final res = await ds.getPickupStatus(jobId);
+        final statusStr = res['pickupStatus']?.toString() ?? res['status']?.toString();
+        if (statusStr != null) {
+          _mapAndSetStatus(statusStr);
+          state = state.copyWith(isRefreshing: false);
+          return;
+        }
+      }
+    } catch (_) {}
 
     state = state.copyWith(
       status: _nextTemporaryStatus(),
@@ -109,6 +149,12 @@ class DeliveryPickupStatusNotifier
       isRefreshing: false,
       errorMessage: message,
     );
+  }
+
+  @override
+  void dispose() {
+    _socketSub?.cancel();
+    super.dispose();
   }
 
   void reset() {
@@ -166,6 +212,7 @@ final deliveryPickupStatusProvider = StateNotifierProvider.family<
 
     return DeliveryPickupStatusNotifier(
       serviceType,
+      ref,
     );
   },
 );

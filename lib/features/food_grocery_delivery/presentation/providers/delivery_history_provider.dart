@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/datasources/food_grocery_remote_datasource.dart';
+import '../../domain/models/delivery_payment_method.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
 import '../../domain/models/delivery_history_record.dart';
 import '../../domain/models/delivery_job.dart';
@@ -55,13 +57,63 @@ class DeliveryHistoryState {
 }
 
 class DeliveryHistoryNotifier extends StateNotifier<DeliveryHistoryState> {
+  final Ref _ref;
+
   DeliveryHistoryNotifier(
     PartnerServiceType serviceType,
+    this._ref,
   ) : super(
           DeliveryHistoryState(
             serviceType: serviceType,
           ),
+        ) {
+    loadHistory();
+  }
+
+  Future<void> loadHistory() async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final ds = _ref.read(foodGroceryDriverDatasourceProvider);
+      final rawList = await ds.getDeliveryHistory();
+      final parsed = rawList.map((item) {
+        final serviceTypeStr =
+            item['serviceType']?.toString().toUpperCase() ?? '';
+        final isFood = serviceTypeStr.contains('FOOD');
+        final paymentStr =
+            item['paymentMethod']?.toString().toUpperCase() ?? '';
+        return DeliveryHistoryRecord(
+          deliveryId: item['id']?.toString() ?? '',
+          orderId: item['formattedBookingId']?.toString() ??
+              item['orderReference']?.toString() ??
+              item['orderId']?.toString() ??
+              '',
+          serviceType: isFood
+              ? PartnerServiceType.foodDelivery
+              : PartnerServiceType.groceryDelivery,
+          businessName: item['businessName']?.toString() ??
+              item['business']?['name']?.toString() ??
+              'Gozolt Partner',
+          customerName: item['customerName']?.toString() ??
+              item['customer']?['name']?.toString() ??
+              'Customer',
+          paymentMethod: paymentStr == 'CASH'
+              ? DeliveryPaymentMethod.cash
+              : DeliveryPaymentMethod.card,
+          deliveryEarning:
+              (item['driverEarnings'] as num?)?.toDouble() ?? 5.0,
+          cashCollected:
+              (item['cashCollected'] as num?)?.toDouble() ?? 0.0,
+          completedAt: item['completedAt'] != null
+              ? DateTime.tryParse(item['completedAt'].toString()) ??
+                  DateTime.now()
+              : DateTime.now(),
         );
+      }).toList();
+      replaceRecords(parsed);
+    } catch (_) {
+      state = state.copyWith(isLoading: false);
+    }
+  }
 
   void recordCompletedDelivery(
     DeliveryJob job,
@@ -155,6 +207,7 @@ final deliveryHistoryProvider = StateNotifierProvider.family<
 
     return DeliveryHistoryNotifier(
       serviceType,
+      ref,
     );
   },
 );

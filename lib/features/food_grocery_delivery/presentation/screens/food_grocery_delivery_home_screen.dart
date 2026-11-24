@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/routing/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
@@ -43,6 +45,23 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(
+      foodGroceryDeliveryHomeProvider(serviceType),
+      (prev, next) {
+        if (next.pendingIncomingOffer != null &&
+            prev?.pendingIncomingOffer != next.pendingIncomingOffer) {
+          ref
+              .read(foodGroceryDeliveryHomeProvider(serviceType).notifier)
+              .clearPendingIncomingOffer();
+          if (serviceType == PartnerServiceType.foodDelivery) {
+            context.push(RouteNames.foodDeliveryRequest);
+          } else {
+            context.push(RouteNames.groceryDeliveryRequest);
+          }
+        }
+      },
+    );
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final homeState = ref.watch(
