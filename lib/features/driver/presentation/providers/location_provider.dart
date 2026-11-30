@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
-import '../../../../core/constants/app_constants.dart';
 import '../../../../core/network/socket_service.dart';
 import 'driver_provider.dart';
 import 'driver_status_provider.dart';
@@ -10,7 +9,11 @@ import 'driver_status_provider.dart';
 // Location uses real GPS
 
 final locationPermissionProvider = FutureProvider<LocationPermission>((ref) async {
-  return await Geolocator.checkPermission();
+  var permission = await Geolocator.checkPermission();
+  if (permission == LocationPermission.denied) {
+    permission = await Geolocator.requestPermission();
+  }
+  return permission;
 });
 
 final currentPositionProvider = FutureProvider<Position>((ref) async {
@@ -102,10 +105,6 @@ class LocationUpdateService {
           accuracy: LocationAccuracy.high,
         ),
       );
-      if (position.isMocked) {
-        debugPrint('Fake location detected during tracking. Skipping backend update.');
-        return;
-      }
 
       double currentHeading = position.heading;
 

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/socket_service.dart';
+import '../../../core/services/notification_service.dart';
 import '../../driver/presentation/providers/driver_provider.dart';
 import '../../driver/presentation/providers/driver_status_provider.dart';
 import '../../driver/presentation/providers/earnings_provider.dart';
@@ -28,6 +29,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   final List<int> _tabHistory = [];
   bool _isPopping = false;
   StreamSubscription? _tipSub;
+  StreamSubscription? _notifSub;
   @override
   void initState() {
     super.initState();
@@ -57,18 +59,52 @@ class _HomeShellState extends ConsumerState<HomeShell>
         ref.read(todayEarningsProvider.notifier).fetchTodayEarnings();
       }
     });
+
+    // Listen to push notification data (e.g. Admin selfie verification approval/rejection)
+    final notificationService = ref.read(notificationServiceProvider);
+    _notifSub = notificationService.onNotificationData.listen((data) {
+      if (!mounted) return;
+      final type = data['type']?.toString();
+      if (type == 'SELFIE_VERIFICATION_APPROVED') {
+        ref.read(driverProfileProvider.notifier).fetchProfile();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Identity verified! You are now online and ready for rides.'),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 4),
+          ),
+        );
+      } else if (type == 'SELFIE_VERIFICATION_REJECTED') {
+        final reason = data['reason']?.toString() ?? '';
+        ref.read(driverProfileProvider.notifier).fetchProfile();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              reason.isNotEmpty
+                  ? 'Selfie rejected: $reason. Please retake your selfie.'
+                  : 'Selfie verification rejected. Please retake a clear selfie.',
+            ),
+            backgroundColor: Colors.redAccent,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _tipSub?.cancel();
+    _notifSub?.cancel();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      // Refresh profile (syncs admin-approved online state & WebSocket)
+      ref.read(driverProfileProvider.notifier).fetchProfile();
       // App came back to foreground — reconnect WebSocket if driver is online
       final driverStatus = ref.read(driverStatusProvider);
       final socketService = ref.read(socketServiceProvider);

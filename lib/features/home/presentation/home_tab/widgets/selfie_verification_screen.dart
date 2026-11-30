@@ -45,51 +45,85 @@ class _SelfieVerificationScreenState extends ConsumerState<SelfieVerificationScr
     if (_capturedImage == null) return;
     setState(() => _isSubmitting = true);
 
-    // Fire-and-forget upload — don't block UI. Backend auto-approves on goOnline.
-    _uploadSelfieInBackground();
-
-    // Proceed immediately
-    if (mounted) {
-      setState(() => _isSubmitting = false);
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Row(
-            children: [
-              Icon(Icons.check_circle, color: Color(0xFF1A1A2E), size: 20),
-              SizedBox(width: 8),
-              Text('Selfie verified successfully', style: TextStyle(color: Color(0xFF1A1A2E))),
-            ],
-          ),
-          backgroundColor: const Color(0xFFFACC15),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          duration: const Duration(seconds: 2),
+    try {
+      final dio = ref.read(dioProvider);
+      final formData = FormData.fromMap({
+        'selfie': await MultipartFile.fromFile(
+          _capturedImage!.path,
+          filename: 'selfie.jpg',
+        ),
+      });
+      final response = await dio.post(
+        '/drivers/me/verify-selfie',
+        data: formData,
+        options: Options(
+          sendTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 15),
         ),
       );
-      widget.onVerified();
-    }
-  }
 
-  void _uploadSelfieInBackground() {
-    Future(() async {
-      try {
-        final dio = ref.read(dioProvider);
-        final formData = FormData.fromMap({
-          'selfie': await MultipartFile.fromFile(
-            _capturedImage!.path,
-            filename: 'selfie.jpg',
+      final data = response.data is Map<String, dynamic>
+          ? response.data as Map<String, dynamic>
+          : <String, dynamic>{};
+      final passed = data['passed'] == true;
+      final serverMessage = data['message'] as String? ??
+          'Selfie submitted for admin verification. You will be notified and placed online once approved.';
+
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      Navigator.of(context).pop();
+
+      if (passed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Row(
+              children: [
+                Icon(Icons.check_circle, color: Color(0xFF1A1A2E), size: 20),
+                SizedBox(width: 8),
+                Text('Selfie verified successfully', style: TextStyle(color: Color(0xFF1A1A2E))),
+              ],
+            ),
+            backgroundColor: const Color(0xFFFACC15),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            duration: const Duration(seconds: 2),
           ),
-        });
-        await dio.post(
-          '/drivers/me/verify-selfie',
-          data: formData,
-          options: Options(sendTimeout: const Duration(seconds: 10), receiveTimeout: const Duration(seconds: 10)),
         );
-      } catch (e) {
-        debugPrint('Selfie background upload skipped: $e');
+        widget.onVerified();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.hourglass_top_rounded, color: Color(0xFF1A1A2E), size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    serverMessage,
+                    style: const TextStyle(color: Color(0xFF1A1A2E), fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: const Color(0xFFFACC15),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            duration: const Duration(seconds: 5),
+          ),
+        );
       }
-    });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to upload selfie: ${e.toString()}'),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+    }
   }
 
   @override

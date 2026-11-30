@@ -162,20 +162,38 @@ class _RegistrationStatusScreenState extends State<RegistrationStatusScreen>
     final bodyText = widget.phone != null
         ? 'My registered phone number is: ${widget.phone}'
         : '';
-    final Uri emailLaunchUri = Uri(
+    const subject = 'Gozolt Driver Onboarding Support Request';
+    final emailLaunchUri = Uri(
       scheme: 'mailto',
       path: 'support@gozolt.com.mt',
       query:
-          'subject=Gozolt Driver Onboarding Support Request&body=${Uri.encodeComponent(bodyText)}',
+          'subject=${Uri.encodeComponent(subject)}${bodyText.isNotEmpty ? '&body=${Uri.encodeComponent(bodyText)}' : ''}',
     );
     try {
-      if (!await launchUrl(emailLaunchUri)) {
-        throw 'Could not launch email client';
-      }
-    } catch (e) {
-      if (mounted) {
-        SnackbarUtils.showInfo(context, 'Support email: support@gozolt.com.mt');
-      }
+      final launched = await launchUrl(
+        emailLaunchUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (launched) return;
+    } catch (_) {
+      // Fall through to webmail fallback
+    }
+
+    final webMailUri = Uri.parse(
+      'https://mail.google.com/mail/?view=cm&fs=1&to=support@gozolt.com.mt&su=${Uri.encodeComponent(subject)}${bodyText.isNotEmpty ? '&body=${Uri.encodeComponent(bodyText)}' : ''}',
+    );
+    try {
+      final opened = await launchUrl(
+        webMailUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (opened) return;
+    } catch (_) {
+      // Fall through
+    }
+
+    if (mounted) {
+      SnackbarUtils.showInfo(context, 'Support email: support@gozolt.com.mt');
     }
   }
 

@@ -128,6 +128,10 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen>
       _toPickupRoute = null;
       _toDropoffRoute = null;
       // Trigger rebuild to refresh markers and polylines
+      if (ref.read(currentPositionProvider).hasError) {
+        ref.invalidate(locationPermissionProvider);
+        ref.invalidate(currentPositionProvider);
+      }
       setState(() {});
     }
   }
@@ -674,20 +678,60 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen>
                   child: CircularProgressIndicator(),
                 ),
               ),
-              error: (err, stack) => GoogleMap(
-                onMapCreated: _onMapCreated,
-                initialCameraPosition: CameraPosition(
-                  target: _defaultLocation,
-                  zoom: 10.5,
+              error: (err, stack) => Container(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 48,
+                        color: AppColors.primaryGold,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Enable Location Access',
+                        style: AppTextStyles.titleMedium.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Allow location access so we can fetch your current position and show nearby rides.',
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () async {
+                          final serviceEnabled =
+                              await Geolocator.isLocationServiceEnabled();
+                          if (!serviceEnabled) {
+                            await Geolocator.openLocationSettings();
+                          } else {
+                            final perm = await Geolocator.checkPermission();
+                            if (perm == LocationPermission.deniedForever) {
+                              await Geolocator.openAppSettings();
+                            } else {
+                              await Geolocator.requestPermission();
+                            }
+                          }
+                          ref.invalidate(locationPermissionProvider);
+                          ref.invalidate(currentPositionProvider);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryGold,
+                          foregroundColor: const Color(0xFF04213C),
+                        ),
+                        child: const Text('Enable Location'),
+                      ),
+                    ],
+                  ),
                 ),
-                style: Theme.of(context).brightness == Brightness.dark ? _darkMapStyle : null,
-                myLocationEnabled: false,
-                myLocationButtonEnabled: false,
-                zoomControlsEnabled: false,
-                compassEnabled: false,
-                mapToolbarEnabled: false,
-                markers: _buildMarkers(),
-                polylines: _buildPolylines(),
               ),
             ),
           ),

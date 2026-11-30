@@ -106,6 +106,10 @@ class DriverProfile {
   final String? payoutAccountHolder;
   final String? payoutSwiftCode;
   final bool editBankDetails;
+  final String driverType;
+  final bool isOnline;
+  final List<String> approvedServices;
+  final List<String> selectedServices;
 
   const DriverProfile({
     required this.id,
@@ -126,6 +130,10 @@ class DriverProfile {
     this.payoutAccountHolder,
     this.payoutSwiftCode,
     this.editBankDetails = false,
+    this.driverType = 'FLEET',
+    this.isOnline = false,
+    this.approvedServices = const [],
+    this.selectedServices = const [],
   });
 
   String get fullName => '$firstName $lastName';
@@ -157,6 +165,18 @@ class DriverProfile {
       payoutAccountHolder: json['payoutAccountHolder'] as String?,
       payoutSwiftCode: json['payoutSwiftCode'] as String?,
       editBankDetails: json['editBankDetails'] as bool? ?? false,
+      driverType: (json['driverType'] as String? ?? 'FLEET').trim().toUpperCase(),
+      isOnline: json['isOnline'] as bool? ?? false,
+      approvedServices: (json['approvedServices'] as List<dynamic>?)
+              ?.map((e) => e.toString().trim().toUpperCase())
+              .where((e) => e.isNotEmpty)
+              .toList() ??
+          const [],
+      selectedServices: (json['selectedServices'] as List<dynamic>?)
+              ?.map((e) => e.toString().trim().toUpperCase())
+              .where((e) => e.isNotEmpty)
+              .toList() ??
+          const [],
     );
   }
 }

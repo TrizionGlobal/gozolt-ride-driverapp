@@ -15,6 +15,43 @@ import '../../../core/utils/snackbar_utils.dart';
 import '../domain/models/country_code.dart';
 import '../../partner_services/domain/models/partner_service_type.dart';
 
+class _CapitalizeWordsFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final text = newValue.text;
+    if (text.isEmpty) return newValue;
+    final buffer = StringBuffer();
+    var capitalizeNext = true;
+    for (var i = 0; i < text.length; i++) {
+      final ch = text[i];
+      if (capitalizeNext && RegExp(r'[a-zA-Z]').hasMatch(ch)) {
+        buffer.write(ch.toUpperCase());
+        capitalizeNext = false;
+      } else {
+        buffer.write(ch);
+        capitalizeNext = ch == ' ';
+      }
+    }
+    return newValue.copyWith(text: buffer.toString(), selection: newValue.selection);
+  }
+}
+
+class _UpperCaseTextFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    return newValue.copyWith(
+      text: newValue.text.toUpperCase(),
+      selection: newValue.selection,
+    );
+  }
+}
+
 class RegistrationScreen extends ConsumerStatefulWidget {
   const RegistrationScreen({super.key});
 
@@ -42,6 +79,15 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   late final TextEditingController _vehicleNumberController;
   late final TextEditingController _vehicleMakeController;
   late final TextEditingController _vehicleModelController;
+
+  // Individual Cab Vehicle Controllers
+  late final TextEditingController _cabMakeController;
+  late final TextEditingController _cabModelController;
+  late final TextEditingController _cabYearController;
+  late final TextEditingController _cabColorController;
+  late final TextEditingController _cabPlateController;
+  late final TextEditingController _cabSeatsController;
+  late final TextEditingController _cabInsurancePolicyController;
 
   // Step 3: Credentials
   late final TextEditingController _licenseNumberController;
@@ -81,9 +127,13 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     _vehicleNumberController = TextEditingController();
     _vehicleMakeController = TextEditingController();
     _vehicleModelController = TextEditingController();
-    //_vehicleYearController = TextEditingController();
-    //_vehicleColorController = TextEditingController();
-    //_insurancePolicyNumberController = TextEditingController();
+    _cabMakeController = TextEditingController();
+    _cabModelController = TextEditingController();
+    _cabYearController = TextEditingController();
+    _cabColorController = TextEditingController();
+    _cabPlateController = TextEditingController();
+    _cabSeatsController = TextEditingController(text: '4');
+    _cabInsurancePolicyController = TextEditingController();
   }
 
   @override
@@ -111,9 +161,13 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     _vehicleNumberController.dispose();
     _vehicleMakeController.dispose();
     _vehicleModelController.dispose();
-    //_vehicleYearController.dispose();
-    //_vehicleColorController.dispose();
-    // _insurancePolicyNumberController.dispose();
+    _cabMakeController.dispose();
+    _cabModelController.dispose();
+    _cabYearController.dispose();
+    _cabColorController.dispose();
+    _cabPlateController.dispose();
+    _cabSeatsController.dispose();
+    _cabInsurancePolicyController.dispose();
     super.dispose();
   }
 
@@ -747,9 +801,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       } else if (!success && mounted) {
         final errorMsg = ref.read(registrationProvider).errorMessage ??
             'Registration failed';
+        final lower = errorMsg.toLowerCase();
         final isAlreadyRegistered =
-            errorMsg.toLowerCase().contains('already registered') ||
-                errorMsg.toLowerCase().contains('pending approval');
+            (lower.contains('phone') && lower.contains('already registered')) ||
+                lower.contains('pending approval');
         if (isAlreadyRegistered) {
           _showAlreadyRegisteredDialog();
         }
@@ -965,6 +1020,49 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             state.request.emergencyContactPhone!.trim().isEmpty) {
           return 'Emergency contact phone number is required';
         }
+
+        if (hasCabService && state.request.driverType == 'SELF_OWNED') {
+          if (state.request.cabVehicleCategory == null ||
+              state.request.cabVehicleCategory!.trim().isEmpty) {
+            return 'Please select your cab vehicle category';
+          }
+          if (state.request.cabVehicleMake == null ||
+              state.request.cabVehicleMake!.trim().isEmpty) {
+            return 'Please enter your cab vehicle make';
+          }
+          if (state.request.cabVehicleModel == null ||
+              state.request.cabVehicleModel!.trim().isEmpty) {
+            return 'Please enter your cab vehicle model';
+          }
+          final yearStr = state.request.cabVehicleYear?.trim() ?? '';
+          final yearInt = int.tryParse(yearStr);
+          final maxYear = DateTime.now().year + 1;
+          if (yearStr.isEmpty) {
+            return 'Please enter your cab vehicle year';
+          }
+          if (yearInt == null || yearInt < 1990 || yearInt > maxYear) {
+            return 'Please enter a valid vehicle year (1990-$maxYear)';
+          }
+          final seatsStr = state.request.cabVehicleSeats?.trim() ?? '';
+          if (seatsStr.isNotEmpty) {
+            final seatsInt = int.tryParse(seatsStr);
+            if (seatsInt == null || seatsInt < 1 || seatsInt > 20) {
+              return 'Please enter valid seat count (1-20)';
+            }
+          }
+          if (state.request.cabVehicleColor == null ||
+              state.request.cabVehicleColor!.trim().isEmpty) {
+            return 'Please enter your cab vehicle color';
+          }
+          final cabPlate =
+              state.request.cabVehiclePlateNumber?.trim().toUpperCase() ?? '';
+          if (cabPlate.isEmpty) {
+            return 'Please enter your cab license plate number';
+          }
+          if (!RegExp(r'^[A-Z0-9 -]{2,20}$').hasMatch(cabPlate)) {
+            return 'Please enter a valid cab license plate number';
+          }
+        }
         break;
 
       case 4: // Credentials & Documents
@@ -1028,6 +1126,19 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           if (state.request.medicalCertificateDocumentPath?.trim().isEmpty ??
               true) {
             return 'Please upload your Medical Fitness Certificate';
+          }
+
+          if (state.request.driverType == 'SELF_OWNED') {
+            if (state.request.vehiclePhotoFrontPath?.trim().isEmpty ?? true) {
+              return 'Please upload your vehicle front photo';
+            }
+            if (state.request.vehicleRegistrationDocumentPath?.trim().isEmpty ??
+                true) {
+              return 'Please upload your Vehicle Registration Certificate';
+            }
+            if (state.request.insuranceDocumentPath?.trim().isEmpty ?? true) {
+              return 'Please upload your Vehicle Insurance Certificate';
+            }
           }
         }
 
@@ -1093,16 +1204,38 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        ...PartnerServiceType.values.map((service) {
-          final selected = state.request.selectedServices.contains(
-            service.apiValue,
-          );
-
-          final icon = switch (service) {
-            PartnerServiceType.cabBooking => Icons.local_taxi_rounded,
-            PartnerServiceType.foodDelivery => Icons.restaurant_rounded,
-            PartnerServiceType.groceryDelivery => Icons.shopping_basket_rounded,
-          };
+        ...<({
+          String title,
+          String description,
+          String imagePath,
+          bool selected,
+          VoidCallback onTap,
+        })>[
+          (
+            title: 'Cab Booking',
+            description: 'Accept and complete passenger trips',
+            imagePath: 'assets/images/cab_booking.png',
+            selected: state.request.selectedServices.contains(
+              PartnerServiceType.cabBooking.apiValue,
+            ),
+            onTap: () => notifier.toggleSelectedService(
+              PartnerServiceType.cabBooking.apiValue,
+            ),
+          ),
+          (
+            title: 'Food & Grocery',
+            description: 'Deliver orders from restaurants and grocery stores',
+            imagePath: 'assets/images/food_groceries.png',
+            selected: state.request.selectedServices.contains(
+                  PartnerServiceType.foodDelivery.apiValue,
+                ) ||
+                state.request.selectedServices.contains(
+                  PartnerServiceType.groceryDelivery.apiValue,
+                ),
+            onTap: notifier.toggleFoodAndGroceryService,
+          ),
+        ].map((item) {
+          final selected = item.selected;
 
           return Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -1113,9 +1246,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               borderRadius: BorderRadius.circular(16),
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
-                onTap: () {
-                  notifier.toggleSelectedService(service.apiValue);
-                },
+                onTap: item.onTap,
                 child: Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -1130,16 +1261,16 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                   child: Row(
                     children: [
                       Container(
-                        width: 44,
-                        height: 44,
+                        width: 48,
+                        height: 48,
+                        padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryGold.withOpacity(0.16),
+                          color: AppColors.primaryGold.withOpacity(0.12),
                           borderRadius: BorderRadius.circular(13),
                         ),
-                        child: Icon(
-                          icon,
-                          size: 22,
-                          color: AppColors.primaryGold,
+                        child: Image.asset(
+                          item.imagePath,
+                          fit: BoxFit.contain,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -1148,14 +1279,14 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              service.displayName,
+                              item.title,
                               style: AppTextStyles.titleSmall.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              service.description,
+                              item.description,
                               style: AppTextStyles.bodySmall.copyWith(
                                 color: AppColors.textMuted,
                               ),
@@ -1163,13 +1294,14 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                           ],
                         ),
                       ),
-                      Checkbox(
-                        value: selected,
-                        activeColor: AppColors.primaryGold,
-                        checkColor: const Color(0xFF04213C),
-                        onChanged: (_) {
-                          notifier.toggleSelectedService(service.apiValue);
-                        },
+                      Icon(
+                        selected
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        color: selected
+                            ? AppColors.primaryGold
+                            : AppColors.textMuted,
+                        size: 24,
                       ),
                     ],
                   ),
@@ -1180,7 +1312,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         }),
         Center(
           child: Text(
-            'Select at least one service',
+            'Select one service',
             textAlign: TextAlign.center,
             style: AppTextStyles.bodySmall.copyWith(
               color: AppColors.textMuted,
@@ -1306,20 +1438,22 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: 112,
+            Expanded(
+              flex: 2,
               child: Text(
                 label,
                 style: AppTextStyles.bodySmall.copyWith(
                   color: AppColors.textMuted,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
+              flex: 3,
               child: Text(
                 value,
+                textAlign: TextAlign.end,
                 style: AppTextStyles.bodyMedium.copyWith(
                   color: isDark
                       ? AppColors.textPrimary
@@ -1333,11 +1467,89 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       );
     }
 
-    final selectedServiceNames = state.request.selectedServices.map(
-      (value) {
-        return PartnerServiceType.fromApiValue(value)?.displayName ?? value;
-      },
-    ).join(', ');
+    Widget buildLightDivider() => Divider(
+          height: 1,
+          thickness: 1,
+          color: isDark ? Colors.white12 : Colors.grey.shade200,
+        );
+
+    Widget buildSectionCard({
+      required String title,
+      required IconData icon,
+      required List<Widget> rows,
+    }) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isDark ? Colors.white12 : Colors.grey.shade200,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryGold.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(icon, size: 17, color: AppColors.primaryGold),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  title,
+                  style: AppTextStyles.titleSmall.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? AppColors.textPrimary
+                        : AppColors.textPrimaryLight,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            buildLightDivider(),
+            ...rows,
+          ],
+        ),
+      );
+    }
+
+    String formatCategoryLabel(String? raw) {
+      switch ((raw ?? '').trim().toUpperCase()) {
+        case 'GO':
+          return 'Go';
+        case 'STANDARD':
+          return 'Standard';
+        case 'COMFORT':
+          return 'Comfort';
+        case 'GREEN':
+          return 'Green';
+        case 'PRIME':
+          return 'Prime';
+        case 'PREMIUM_XL':
+          return 'Premium XL';
+        case 'VAN':
+          return 'Van';
+        case 'CHAUFFEUR':
+          return 'Chauffeur';
+        default:
+          return (raw ?? '').trim().isEmpty ? 'Not selected' : raw!.trim();
+      }
+    }
+
+    String formatFuelLabel(String? raw) {
+      final clean = (raw ?? '').trim();
+      if (clean.isEmpty) return 'Not selected';
+      return '${clean[0].toUpperCase()}${clean.substring(1).toLowerCase()}';
+    }
 
     final hasCabService = state.request.selectedServices.contains(
       PartnerServiceType.cabBooking.apiValue,
@@ -1348,6 +1560,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           service == PartnerServiceType.foodDelivery.apiValue ||
           service == PartnerServiceType.groceryDelivery.apiValue,
     );
+
+    final selectedServiceNames = [
+      if (hasCabService) 'Cab Booking',
+      if (hasDeliveryService) 'Food & Grocery',
+    ].join(', ');
 
     final cabVehicleArrangement = state.request.driverType == 'FLEET'
         ? 'Fleet or operator vehicle'
@@ -1371,6 +1588,33 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         deliveryVehicleLabel = 'Not selected';
     }
 
+    final driverDocsCount = [
+          state.request.profileImagePath,
+          state.request.drivingLicensePath,
+          state.request.drivingLicenseBackPath,
+          state.request.idCardDocumentPath,
+          state.request.cpcDocumentPath,
+          state.request.policeConductDocumentPath,
+          state.request.proofOfAddressDocumentPath,
+          state.request.medicalCertificateDocumentPath,
+          state.request.workPermitDocumentPath,
+        ].where((p) => p != null && p.isNotEmpty).length +
+        state.request.extraDocuments.length;
+
+    final vehiclePhotosCount = [
+      state.request.vehiclePhotoFrontPath,
+      state.request.vehiclePhotoBackPath,
+      state.request.vehiclePhotoSidePath,
+      state.request.vehiclePhotoInteriorPath,
+    ].where((p) => p != null && p.isNotEmpty).length;
+
+    final vehicleDocsCount = [
+      state.request.vehicleRegistrationDocumentPath,
+      state.request.insuranceDocumentPath,
+      state.request.roadworthinessDocumentPath,
+      state.request.taxiLicenseDocumentPath,
+    ].where((p) => p != null && p.isNotEmpty).length;
+
     return Column(
       key: const ValueKey<String>('registration-confirmation-step'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1382,63 +1626,122 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Text(
-          'Please check your information before submitting.',
+          'Please verify your details before submitting.',
           style: AppTextStyles.bodySmall.copyWith(
             color: AppColors.textMuted,
             height: 1.4,
           ),
         ),
-        const SizedBox(height: 18),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: AppColors.textMuted.withOpacity(0.25),
+        const SizedBox(height: 16),
+        buildSectionCard(
+          title: 'Personal & Licence',
+          icon: Icons.person_outline_rounded,
+          rows: [
+            buildReviewRow(
+              label: 'Full Name',
+              value: state.request.fullName.trim().isEmpty
+                  ? 'Not provided'
+                  : state.request.fullName.trim(),
             ),
-          ),
-          child: Column(
-            children: [
+            buildLightDivider(),
+            buildReviewRow(
+              label: 'Phone',
+              value: state.request.phoneNumber.trim().isEmpty
+                  ? 'Not provided'
+                  : state.request.phoneNumber.trim(),
+            ),
+            buildLightDivider(),
+            buildReviewRow(
+              label: 'Email',
+              value: state.request.email.trim().isEmpty
+                  ? 'Not provided'
+                  : state.request.email.trim(),
+            ),
+            if ((state.request.licenseNumber ?? '').trim().isNotEmpty) ...[
+              buildLightDivider(),
               buildReviewRow(
-                label: 'Full name',
-                value: state.request.fullName.trim().isEmpty
-                    ? 'Not provided'
-                    : state.request.fullName.trim(),
+                label: 'Licence Number',
+                value: state.request.licenseNumber!.trim(),
               ),
-              const Divider(height: 1),
+            ],
+          ],
+        ),
+        const SizedBox(height: 14),
+        buildSectionCard(
+          title: 'Service & Vehicle',
+          icon: Icons.directions_car_outlined,
+          rows: [
+            buildReviewRow(
+              label: 'Service',
+              value: selectedServiceNames.isEmpty
+                  ? 'No service selected'
+                  : selectedServiceNames,
+            ),
+            if (hasCabService) ...[
+              buildLightDivider(),
               buildReviewRow(
-                label: 'Email',
-                value: state.request.email.trim().isEmpty
-                    ? 'Not provided'
-                    : state.request.email.trim(),
+                label: 'Arrangement',
+                value: cabVehicleArrangement,
               ),
-              const Divider(height: 1),
-              buildReviewRow(
-                label: 'Services',
-                value: selectedServiceNames.isEmpty
-                    ? 'No service selected'
-                    : selectedServiceNames,
-              ),
-              if (hasCabService) ...[
-                const Divider(height: 1),
+              if (state.request.driverType == 'SELF_OWNED') ...[
+                buildLightDivider(),
                 buildReviewRow(
-                  label: 'Cab arrangement',
-                  value: cabVehicleArrangement,
+                  label: 'Category',
+                  value: formatCategoryLabel(state.request.cabVehicleCategory),
                 ),
-              ],
-              if (hasDeliveryService) ...[
-                const Divider(height: 1),
+                buildLightDivider(),
                 buildReviewRow(
-                  label: 'Delivery vehicle',
-                  value: deliveryVehicleLabel,
+                  label: 'Vehicle',
+                  value:
+                      '${state.request.cabVehicleMake ?? ''} ${state.request.cabVehicleModel ?? ''} (${state.request.cabVehicleYear ?? ''})'
+                          .trim(),
+                ),
+                buildLightDivider(),
+                buildReviewRow(
+                  label: 'Color & Fuel',
+                  value:
+                      '${state.request.cabVehicleColor ?? 'Not provided'} · ${formatFuelLabel(state.request.cabVehicleFuelType)} (${(state.request.cabVehicleSeats ?? '').trim().isEmpty ? '4' : state.request.cabVehicleSeats!.trim()} seats)',
+                ),
+                buildLightDivider(),
+                buildReviewRow(
+                  label: 'Plate Number',
+                  value: state.request.cabVehiclePlateNumber ?? 'Not provided',
                 ),
               ],
             ],
-          ),
+            if (hasDeliveryService) ...[
+              buildLightDivider(),
+              buildReviewRow(
+                label: 'Delivery Vehicle',
+                value: deliveryVehicleLabel,
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 14),
+        buildSectionCard(
+          title: 'Documents & Photos',
+          icon: Icons.folder_copy_outlined,
+          rows: [
+            buildReviewRow(
+              label: 'Driver Documents',
+              value: '$driverDocsCount uploaded',
+            ),
+            if (hasCabService && state.request.driverType == 'SELF_OWNED') ...[
+              buildLightDivider(),
+              buildReviewRow(
+                label: 'Vehicle Photos',
+                value: '$vehiclePhotosCount / 4 uploaded',
+              ),
+              buildLightDivider(),
+              buildReviewRow(
+                label: 'Vehicle Documents',
+                value: '$vehicleDocsCount uploaded',
+              ),
+            ],
+          ],
         ),
         const SizedBox(height: 16),
         Container(
@@ -1667,9 +1970,14 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
         _buildTextField('National ID or Passport number', _nationalIdController,
             (v) {
-          notifier.setNationalId(v);
-          notifier.setAadhaar(v);
-        }, hintText: 'e.g. MT984210A'),
+          final upper = v.toUpperCase();
+          notifier.setNationalId(upper);
+          notifier.setAadhaar(upper);
+        },
+            hintText: 'e.g. MT984210A',
+            maxLength: 20,
+            textCapitalization: TextCapitalization.characters,
+            inputFormatters: [_UpperCaseTextFormatter()]),
         const SizedBox(height: 16),
 
         if (hasDeliveryService) ...[
@@ -1695,7 +2003,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
             initialValue: state.request.vehicleType?.trim().isEmpty ?? true
-                ? null
+                ? ''
                 : state.request.vehicleType,
             isExpanded: true,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
@@ -1704,12 +2012,6 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                   : Colors.black87,
             ),
             decoration: InputDecoration(
-              hintText: 'Select delivery vehicle',
-              hintStyle: AppTextStyles.bodyMedium.copyWith(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? Colors.white54
-                    : Colors.black45,
-              ),
               filled: true,
               fillColor: Theme.of(context).brightness == Brightness.dark
                   ? Colors.white10
@@ -1720,6 +2022,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               ),
             ),
             items: const [
+              DropdownMenuItem(
+                value: '',
+                child: Text('Select Delivery Vehicle'),
+              ),
               DropdownMenuItem(
                 value: 'MOTORCYCLE',
                 child: Text('Motorcycle'),
@@ -1833,6 +2139,12 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           ),
         ),
         const SizedBox(height: 16),
+        if (state.request.selectedServices.contains(
+              PartnerServiceType.cabBooking.apiValue,
+            ) &&
+            state.request.driverType == 'SELF_OWNED') ...[
+          ..._buildCabVehicleDetailsSection(state, notifier),
+        ],
       ],
     );
   }
@@ -1863,15 +2175,21 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           _buildTextField(
             "Driver's licence number",
             _licenseNumberController,
-            (value) => notifier.setLicenseNumber(value),
+            (value) => notifier.setLicenseNumber(value.toUpperCase()),
             hintText: 'e.g. DL-123456-MT',
+            maxLength: 25,
+            textCapitalization: TextCapitalization.characters,
+            inputFormatters: [_UpperCaseTextFormatter()],
           ),
           const SizedBox(height: 16),
           _buildTextField(
             'Licence category (B/B+E/D etc.)',
             _licenseCategoryController,
-            (value) => notifier.setLicenseCategory(value),
+            (value) => notifier.setLicenseCategory(value.toUpperCase()),
             hintText: 'e.g. B (Manual/Automatic)',
+            maxLength: 20,
+            textCapitalization: TextCapitalization.characters,
+            inputFormatters: [_UpperCaseTextFormatter()],
           ),
           const SizedBox(height: 16),
           Row(
@@ -1905,6 +2223,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             _licenseIssuingCountryController,
             (value) => notifier.setLicenseIssuingCountry(value),
             hintText: 'e.g. Malta',
+            maxLength: 20,
           ),
           const SizedBox(height: 24),
         ],
@@ -1914,16 +2233,22 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           _buildTextField(
             'Professional Competence Certificate (CPC)',
             _cpcNumberController,
-            (value) => notifier.setCpcCertificateNumber(value),
+            (value) => notifier.setCpcCertificateNumber(value.toUpperCase()),
             hintText: 'CPC cardholder number',
+            maxLength: 20,
+            textCapitalization: TextCapitalization.characters,
+            inputFormatters: [_UpperCaseTextFormatter()],
           ),
           const SizedBox(height: 16),
           _buildTextField(
             'Taxi/PHV licence number (if applicable)',
             _taxiPhvLicenseController,
-            (value) => notifier.setTaxiPhvLicenseNumber(value),
+            (value) => notifier.setTaxiPhvLicenseNumber(value.toUpperCase()),
             hintText: 'e.g. PHV-MT-9042',
+            maxLength: 20,
             isRequired: false,
+            textCapitalization: TextCapitalization.characters,
+            inputFormatters: [_UpperCaseTextFormatter()],
           ),
           const SizedBox(height: 24),
         ],
@@ -2017,6 +2342,128 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           const SizedBox(height: 16),
         ],
 
+        if (hasCabService && state.request.driverType == 'SELF_OWNED') ...[
+          const SizedBox(height: 8),
+          Divider(
+            height: 32,
+            thickness: 1,
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Colors.white12
+                : Colors.grey.shade200,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Cab Vehicle Photos & Documents',
+            style: AppTextStyles.titleMedium.copyWith(
+              color: AppColors.primaryGold,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _buildUploadCard(
+            'Vehicle Photo (Front)',
+            state.request.vehiclePhotoFrontPath,
+            () {
+              _showUploadSourceSheet(
+                title: 'Upload Vehicle Front Photo',
+                allowFiles: false,
+                onPicked: (path) => notifier.setVehiclePhotoFrontPath(path),
+              );
+            },
+            onRemove: () => notifier.setVehiclePhotoFrontPath(''),
+          ),
+          const SizedBox(height: 12),
+          _buildUploadCard(
+            'Vehicle Photo (Back)',
+            state.request.vehiclePhotoBackPath,
+            () {
+              _showUploadSourceSheet(
+                title: 'Upload Vehicle Back Photo',
+                allowFiles: false,
+                onPicked: (path) => notifier.setVehiclePhotoBackPath(path),
+              );
+            },
+            onRemove: () => notifier.setVehiclePhotoBackPath(''),
+          ),
+          const SizedBox(height: 12),
+          _buildUploadCard(
+            'Vehicle Photo (Side)',
+            state.request.vehiclePhotoSidePath,
+            () {
+              _showUploadSourceSheet(
+                title: 'Upload Vehicle Side Photo',
+                allowFiles: false,
+                onPicked: (path) => notifier.setVehiclePhotoSidePath(path),
+              );
+            },
+            onRemove: () => notifier.setVehiclePhotoSidePath(''),
+          ),
+          const SizedBox(height: 12),
+          _buildUploadCard(
+            'Vehicle Photo (Interior)',
+            state.request.vehiclePhotoInteriorPath,
+            () {
+              _showUploadSourceSheet(
+                title: 'Upload Vehicle Interior Photo',
+                allowFiles: false,
+                onPicked: (path) => notifier.setVehiclePhotoInteriorPath(path),
+              );
+            },
+            onRemove: () => notifier.setVehiclePhotoInteriorPath(''),
+          ),
+          const SizedBox(height: 16),
+          _buildUploadCard(
+            'Vehicle Registration Certificate (Logbook) *',
+            state.request.vehicleRegistrationDocumentPath,
+            () {
+              _showUploadSourceSheet(
+                title: 'Upload Vehicle Registration',
+                onPicked: (path) =>
+                    notifier.setVehicleRegistrationDocumentPath(path),
+              );
+            },
+            onRemove: () => notifier.setVehicleRegistrationDocumentPath(''),
+          ),
+          const SizedBox(height: 12),
+          _buildUploadCard(
+            'Commercial Vehicle Insurance Certificate *',
+            state.request.insuranceDocumentPath,
+            () {
+              _showUploadSourceSheet(
+                title: 'Upload Vehicle Insurance',
+                onPicked: (path) => notifier.setInsuranceDocumentPath(path),
+              );
+            },
+            onRemove: () => notifier.setInsuranceDocumentPath(''),
+          ),
+          const SizedBox(height: 12),
+          _buildUploadCard(
+            'Roadworthiness / VRT Certificate',
+            state.request.roadworthinessDocumentPath,
+            () {
+              _showUploadSourceSheet(
+                title: 'Upload Roadworthiness Certificate',
+                onPicked: (path) =>
+                    notifier.setRoadworthinessDocumentPath(path),
+              );
+            },
+            onRemove: () => notifier.setRoadworthinessDocumentPath(''),
+          ),
+          const SizedBox(height: 12),
+          _buildUploadCard(
+            'Taxi / PHV Vehicle Permit',
+            state.request.taxiLicenseDocumentPath,
+            () {
+              _showUploadSourceSheet(
+                title: 'Upload Taxi/PHV Permit',
+                onPicked: (path) => notifier.setTaxiLicenseDocumentPath(path),
+              );
+            },
+            onRemove: () => notifier.setTaxiLicenseDocumentPath(''),
+          ),
+          const SizedBox(height: 16),
+        ],
+
         _buildUploadCard(
             'Work Permit / Residence Permit (Only for Non-EU Drivers)',
             state.request.workPermitDocumentPath, () {
@@ -2093,8 +2540,207 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               style: TextStyle(color: AppColors.primaryGold)),
         ),
         const SizedBox(height: 16),
+        if (state.request.selectedServices.contains(
+              PartnerServiceType.cabBooking.apiValue,
+            ) &&
+            state.request.driverType == 'SELF_OWNED') ...[
+          ..._buildCabVehicleDetailsSection(state, notifier),
+        ],
       ],
     );
+  }
+
+  List<Widget> _buildCabVehicleDetailsSection(
+    RegistrationState state,
+    RegistrationNotifier notifier,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fieldFillColor = isDark ? Colors.white10 : Colors.grey.shade100;
+    final labelStyle = AppTextStyles.titleSmall.copyWith(
+      color: isDark ? Colors.white : Colors.black87,
+    );
+
+    return [
+      Text(
+        'Your Cab Vehicle Details',
+        style: AppTextStyles.titleMedium.copyWith(
+          color: AppColors.primaryGold,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 12),
+      RichText(
+        text: TextSpan(
+          text: 'Cab Vehicle Category',
+          style: labelStyle,
+          children: const [
+            TextSpan(text: ' *', style: TextStyle(color: Colors.red)),
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      DropdownButtonFormField<String>(
+        initialValue: state.request.cabVehicleCategory?.trim().isEmpty ?? true
+            ? ''
+            : state.request.cabVehicleCategory,
+        isExpanded: true,
+        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+              color: isDark ? Colors.white : Colors.black87,
+            ),
+        decoration: InputDecoration(
+          filled: true,
+          fillColor: fieldFillColor,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
+          ),
+        ),
+        items: const [
+          DropdownMenuItem(value: '', child: Text('Select Category')),
+          DropdownMenuItem(value: 'GO', child: Text('Go')),
+          DropdownMenuItem(value: 'STANDARD', child: Text('Standard')),
+          DropdownMenuItem(value: 'COMFORT', child: Text('Comfort')),
+          DropdownMenuItem(value: 'GREEN', child: Text('Green')),
+          DropdownMenuItem(value: 'PRIME', child: Text('Prime')),
+          DropdownMenuItem(value: 'PREMIUM_XL', child: Text('Premium XL')),
+          DropdownMenuItem(value: 'VAN', child: Text('Van')),
+          DropdownMenuItem(value: 'CHAUFFEUR', child: Text('Chauffeur')),
+        ],
+        onChanged: (val) {
+          if (val != null) {
+            notifier.setCabVehicleCategory(val);
+          }
+        },
+      ),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          Expanded(
+            child: _buildTextField(
+              'Vehicle Make',
+              _cabMakeController,
+              (v) => notifier.setCabVehicleMake(v),
+              hintText: 'e.g. Toyota',
+              maxLength: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _buildTextField(
+              'Vehicle Model',
+              _cabModelController,
+              (v) => notifier.setCabVehicleModel(v),
+              hintText: 'e.g. Corolla',
+              maxLength: 20,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          Expanded(
+            child: _buildTextField(
+              'Year',
+              _cabYearController,
+              (v) => notifier.setCabVehicleYear(v),
+              keyboardType: TextInputType.number,
+              hintText: 'e.g. 2022',
+              maxLength: 4,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _buildTextField(
+              'Color',
+              _cabColorController,
+              (v) => notifier.setCabVehicleColor(v),
+              hintText: 'e.g. White',
+              maxLength: 20,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      _buildTextField(
+        'License Plate Number',
+        _cabPlateController,
+        (v) => notifier.setCabVehiclePlateNumber(v.toUpperCase()),
+        hintText: 'e.g. ABC-123',
+        maxLength: 15,
+        textCapitalization: TextCapitalization.characters,
+        inputFormatters: [_UpperCaseTextFormatter()],
+      ),
+      const SizedBox(height: 16),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Fuel Type', style: labelStyle),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue:
+                      state.request.cabVehicleFuelType?.trim().isEmpty ?? true
+                          ? ''
+                          : state.request.cabVehicleFuelType,
+                  isExpanded: true,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: isDark ? Colors.white : Colors.black87,
+                      ),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: fieldFillColor,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: '', child: Text('Select Fuel Type')),
+                    DropdownMenuItem(value: 'PETROL', child: Text('Petrol')),
+                    DropdownMenuItem(value: 'DIESEL', child: Text('Diesel')),
+                    DropdownMenuItem(value: 'HYBRID', child: Text('Hybrid')),
+                    DropdownMenuItem(value: 'ELECTRIC', child: Text('Electric')),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) notifier.setCabVehicleFuelType(val);
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _buildTextField(
+              'Seats',
+              _cabSeatsController,
+              (v) => notifier.setCabVehicleSeats(v),
+              keyboardType: TextInputType.number,
+              hintText: '4',
+              maxLength: 2,
+              isRequired: false,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      _buildTextField(
+        'Insurance Policy Number',
+        _cabInsurancePolicyController,
+        (v) => notifier.setInsurancePolicyNumber(v),
+        hintText: 'e.g. POL-987654',
+        maxLength: 20,
+        isRequired: false,
+        textCapitalization: TextCapitalization.characters,
+        inputFormatters: [_UpperCaseTextFormatter()],
+      ),
+      const SizedBox(height: 16),
+    ];
   }
 
   Widget _buildTextField(
@@ -2105,11 +2751,27 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     bool obscureText = false,
     String? hintText,
     int maxLines = 1,
+    int? maxLength = 20,
     bool isRequired = true,
+    TextCapitalization? textCapitalization,
     List<TextInputFormatter>? inputFormatters,
     Widget? prefixIcon,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isNumeric = keyboardType == TextInputType.number ||
+        keyboardType == TextInputType.phone;
+    final isEmail = keyboardType == TextInputType.emailAddress;
+    final effectiveFormatters = inputFormatters ??
+        (keyboardType == TextInputType.number
+            ? <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly]
+            : (!obscureText && !isNumeric && !isEmail
+                ? <TextInputFormatter>[_CapitalizeWordsFormatter()]
+                : null));
+    final effectiveCap = textCapitalization ??
+        (!obscureText && !isNumeric && !isEmail
+            ? TextCapitalization.words
+            : TextCapitalization.none);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2132,7 +2794,13 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           keyboardType: keyboardType,
           obscureText: obscureText,
           maxLines: maxLines,
-          inputFormatters: inputFormatters,
+          maxLength: maxLength,
+          textCapitalization: effectiveCap,
+          buildCounter: maxLength != null
+              ? (_, {required currentLength, required isFocused, maxLength}) =>
+                  null
+              : null,
+          inputFormatters: effectiveFormatters,
           decoration: InputDecoration(
             hintText: hintText,
             filled: true,

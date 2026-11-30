@@ -85,15 +85,8 @@ class RegistrationNotifier extends StateNotifier<RegistrationState> {
       return;
     }
 
-    final selectedServices = List<String>.from(
-      state.request.selectedServices,
-    );
-
-    if (selectedServices.contains(normalizedService)) {
-      selectedServices.remove(normalizedService);
-    } else {
-      selectedServices.add(normalizedService);
-    }
+    // Single-selection: selecting Cab Booking replaces Food & Grocery.
+    final selectedServices = <String>[normalizedService];
 
     final hasCabService = selectedServices.contains(
       'CAB_BOOKING',
@@ -105,6 +98,19 @@ class RegistrationNotifier extends StateNotifier<RegistrationState> {
           selectedServices,
         ),
         driverType: hasCabService ? state.request.driverType : 'SELF_OWNED',
+      ),
+      clearError: true,
+    );
+  }
+
+  void toggleFoodAndGroceryService() {
+    // Single-selection: selecting Food & Grocery replaces Cab Booking.
+    const selectedServices = <String>['FOOD_DELIVERY', 'GROCERY_DELIVERY'];
+
+    state = state.copyWith(
+      request: state.request.copyWith(
+        selectedServices: List<String>.unmodifiable(selectedServices),
+        driverType: 'SELF_OWNED',
       ),
       clearError: true,
     );
@@ -137,6 +143,39 @@ class RegistrationNotifier extends StateNotifier<RegistrationState> {
       ),
     );
   }
+
+  void setCabVehicleCategory(String value) => state = state.copyWith(
+      request: state.request.copyWith(cabVehicleCategory: value));
+  void setCabVehicleMake(String value) => state =
+      state.copyWith(request: state.request.copyWith(cabVehicleMake: value));
+  void setCabVehicleModel(String value) => state =
+      state.copyWith(request: state.request.copyWith(cabVehicleModel: value));
+  void setCabVehicleYear(String value) => state =
+      state.copyWith(request: state.request.copyWith(cabVehicleYear: value));
+  void setCabVehicleColor(String value) => state =
+      state.copyWith(request: state.request.copyWith(cabVehicleColor: value));
+  void setCabVehiclePlateNumber(String value) => state = state.copyWith(
+      request: state.request.copyWith(cabVehiclePlateNumber: value));
+  void setCabVehicleVin(String value) => state =
+      state.copyWith(request: state.request.copyWith(cabVehicleVin: value));
+  void setCabVehicleFuelType(String value) => state = state.copyWith(
+      request: state.request.copyWith(cabVehicleFuelType: value));
+  void setCabVehicleSeats(String value) => state =
+      state.copyWith(request: state.request.copyWith(cabVehicleSeats: value));
+  void setVehiclePhotoFrontPath(String path) => state = state.copyWith(
+      request: state.request.copyWith(vehiclePhotoFrontPath: path));
+  void setVehiclePhotoBackPath(String path) => state = state.copyWith(
+      request: state.request.copyWith(vehiclePhotoBackPath: path));
+  void setVehiclePhotoSidePath(String path) => state = state.copyWith(
+      request: state.request.copyWith(vehiclePhotoSidePath: path));
+  void setVehiclePhotoInteriorPath(String path) => state = state.copyWith(
+      request: state.request.copyWith(vehiclePhotoInteriorPath: path));
+  void setVehicleRegistrationDocumentPath(String path) => state = state.copyWith(
+      request: state.request.copyWith(vehicleRegistrationDocumentPath: path));
+  void setRoadworthinessDocumentPath(String path) => state = state.copyWith(
+      request: state.request.copyWith(roadworthinessDocumentPath: path));
+  void setTaxiLicenseDocumentPath(String path) => state = state.copyWith(
+      request: state.request.copyWith(taxiLicenseDocumentPath: path));
 
   void setLicensePath(String value) => state = state.copyWith(
       request: state.request.copyWith(drivingLicensePath: value));

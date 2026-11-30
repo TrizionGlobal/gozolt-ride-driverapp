@@ -46,6 +46,24 @@ class RegistrationRequest {
   final String? insurancePolicyNumber;
   final String? insuranceDocumentPath;
 
+  // Individual Cab Vehicle Details & Documents (SELF_OWNED + CAB_BOOKING)
+  final String? cabVehicleCategory;
+  final String? cabVehicleMake;
+  final String? cabVehicleModel;
+  final String? cabVehicleYear;
+  final String? cabVehicleColor;
+  final String? cabVehiclePlateNumber;
+  final String? cabVehicleVin;
+  final String? cabVehicleFuelType;
+  final String? cabVehicleSeats;
+  final String? vehiclePhotoFrontPath;
+  final String? vehiclePhotoBackPath;
+  final String? vehiclePhotoSidePath;
+  final String? vehiclePhotoInteriorPath;
+  final String? vehicleRegistrationDocumentPath;
+  final String? roadworthinessDocumentPath;
+  final String? taxiLicenseDocumentPath;
+
   // Extra dynamic documents
   final List<Map<String, String>> extraDocuments;
 
@@ -86,8 +104,33 @@ class RegistrationRequest {
     this.workPermitDocumentPath,
     this.insurancePolicyNumber,
     this.insuranceDocumentPath,
+    this.cabVehicleCategory,
+    this.cabVehicleMake,
+    this.cabVehicleModel,
+    this.cabVehicleYear,
+    this.cabVehicleColor,
+    this.cabVehiclePlateNumber,
+    this.cabVehicleVin,
+    this.cabVehicleFuelType,
+    this.cabVehicleSeats,
+    this.vehiclePhotoFrontPath,
+    this.vehiclePhotoBackPath,
+    this.vehiclePhotoSidePath,
+    this.vehiclePhotoInteriorPath,
+    this.vehicleRegistrationDocumentPath,
+    this.roadworthinessDocumentPath,
+    this.taxiLicenseDocumentPath,
     this.extraDocuments = const [],
   });
+
+  static String _capitalizeWords(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return trimmed;
+    return trimmed
+        .split(RegExp(r'\s+'))
+        .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+  }
 
   Map<String, dynamic> toJson() {
     return {
@@ -107,12 +150,12 @@ class RegistrationRequest {
         'vehicleModel': vehicleModel!.trim(),
       'drivingLicense': drivingLicensePath,
       'drivingLicenseBack': drivingLicenseBackPath,
-      'aadhaarNumber': aadhaarNumber ?? nationalId,
+      'aadhaarNumber': (aadhaarNumber ?? nationalId)?.trim().toUpperCase(),
       'profileImage': profileImagePath,
       'dateOfBirth': dateOfBirth,
       'nationality': nationality,
       'countryOfResidence': countryOfResidence,
-      'nationalId': nationalId,
+      'nationalId': nationalId?.trim().toUpperCase(),
       if (emergencyContactName != null && emergencyContactPhone != null)
         'emergencyContacts': jsonEncode([
           {
@@ -120,14 +163,41 @@ class RegistrationRequest {
             'phone': emergencyContactPhone,
           }
         ]),
+      if (cabVehicleCategory != null && cabVehicleCategory!.trim().isNotEmpty)
+        'cabVehicleCategory': cabVehicleCategory!.trim().toUpperCase(),
+      if (cabVehicleMake != null && cabVehicleMake!.trim().isNotEmpty)
+        'cabVehicleMake': _capitalizeWords(cabVehicleMake!),
+      if (cabVehicleModel != null && cabVehicleModel!.trim().isNotEmpty)
+        'cabVehicleModel': _capitalizeWords(cabVehicleModel!),
+      if (cabVehicleYear != null && cabVehicleYear!.trim().isNotEmpty)
+        'cabVehicleYear': cabVehicleYear!.trim(),
+      if (cabVehicleColor != null && cabVehicleColor!.trim().isNotEmpty)
+        'cabVehicleColor': _capitalizeWords(cabVehicleColor!),
+      if (cabVehiclePlateNumber != null && cabVehiclePlateNumber!.trim().isNotEmpty)
+        'cabVehiclePlateNumber': cabVehiclePlateNumber!.trim().toUpperCase(),
+      if (cabVehicleVin != null && cabVehicleVin!.trim().isNotEmpty)
+        'cabVehicleVin': cabVehicleVin!.trim().toUpperCase(),
+      if (cabVehicleFuelType != null && cabVehicleFuelType!.trim().isNotEmpty)
+        'cabVehicleFuelType': cabVehicleFuelType!.trim().toUpperCase(),
+      if (cabVehicleSeats != null && cabVehicleSeats!.trim().isNotEmpty)
+        'cabVehicleSeats': cabVehicleSeats!.trim(),
+      'vehiclePhotoFront': vehiclePhotoFrontPath,
+      'vehiclePhotoBack': vehiclePhotoBackPath,
+      'vehiclePhotoSide': vehiclePhotoSidePath,
+      'vehiclePhotoInterior': vehiclePhotoInteriorPath,
+      'vehicleRegistrationDocument': vehicleRegistrationDocumentPath,
+      'roadworthinessDocument': roadworthinessDocumentPath,
+      'taxiLicenseDocument': taxiLicenseDocumentPath,
       'homeAddress': homeAddress,
-      'licenseNumber': licenseNumber,
-      'licenseCategory': licenseCategory,
+      'licenseNumber': licenseNumber?.trim().toUpperCase(),
+      'licenseCategory': licenseCategory?.trim().toUpperCase(),
       'licenseIssueDate': licenseIssueDate,
       'licenseExpiryDate': licenseExpiryDate,
-      'licenseIssuingCountry': licenseIssuingCountry,
-      'cpcCertificateNumber': cpcCertificateNumber,
-      'taxiPhvLicenseNumber': taxiPhvLicenseNumber,
+      'licenseIssuingCountry': licenseIssuingCountry != null
+          ? _capitalizeWords(licenseIssuingCountry!)
+          : null,
+      'cpcCertificateNumber': cpcCertificateNumber?.trim().toUpperCase(),
+      'taxiPhvLicenseNumber': taxiPhvLicenseNumber?.trim().toUpperCase(),
       'cpcDocument': cpcDocumentPath,
       'idCardDocument': idCardDocumentPath,
       'policeConductDocument': policeConductDocumentPath,
@@ -177,6 +247,22 @@ class RegistrationRequest {
     String? workPermitDocumentPath,
     String? insurancePolicyNumber,
     String? insuranceDocumentPath,
+    String? cabVehicleCategory,
+    String? cabVehicleMake,
+    String? cabVehicleModel,
+    String? cabVehicleYear,
+    String? cabVehicleColor,
+    String? cabVehiclePlateNumber,
+    String? cabVehicleVin,
+    String? cabVehicleFuelType,
+    String? cabVehicleSeats,
+    String? vehiclePhotoFrontPath,
+    String? vehiclePhotoBackPath,
+    String? vehiclePhotoSidePath,
+    String? vehiclePhotoInteriorPath,
+    String? vehicleRegistrationDocumentPath,
+    String? roadworthinessDocumentPath,
+    String? taxiLicenseDocumentPath,
     List<Map<String, String>>? extraDocuments,
   }) {
     return RegistrationRequest(
@@ -225,6 +311,28 @@ class RegistrationRequest {
           insurancePolicyNumber ?? this.insurancePolicyNumber,
       insuranceDocumentPath:
           insuranceDocumentPath ?? this.insuranceDocumentPath,
+      cabVehicleCategory: cabVehicleCategory ?? this.cabVehicleCategory,
+      cabVehicleMake: cabVehicleMake ?? this.cabVehicleMake,
+      cabVehicleModel: cabVehicleModel ?? this.cabVehicleModel,
+      cabVehicleYear: cabVehicleYear ?? this.cabVehicleYear,
+      cabVehicleColor: cabVehicleColor ?? this.cabVehicleColor,
+      cabVehiclePlateNumber:
+          cabVehiclePlateNumber ?? this.cabVehiclePlateNumber,
+      cabVehicleVin: cabVehicleVin ?? this.cabVehicleVin,
+      cabVehicleFuelType: cabVehicleFuelType ?? this.cabVehicleFuelType,
+      cabVehicleSeats: cabVehicleSeats ?? this.cabVehicleSeats,
+      vehiclePhotoFrontPath:
+          vehiclePhotoFrontPath ?? this.vehiclePhotoFrontPath,
+      vehiclePhotoBackPath: vehiclePhotoBackPath ?? this.vehiclePhotoBackPath,
+      vehiclePhotoSidePath: vehiclePhotoSidePath ?? this.vehiclePhotoSidePath,
+      vehiclePhotoInteriorPath:
+          vehiclePhotoInteriorPath ?? this.vehiclePhotoInteriorPath,
+      vehicleRegistrationDocumentPath: vehicleRegistrationDocumentPath ??
+          this.vehicleRegistrationDocumentPath,
+      roadworthinessDocumentPath:
+          roadworthinessDocumentPath ?? this.roadworthinessDocumentPath,
+      taxiLicenseDocumentPath:
+          taxiLicenseDocumentPath ?? this.taxiLicenseDocumentPath,
       extraDocuments: extraDocuments ?? this.extraDocuments,
     );
   }

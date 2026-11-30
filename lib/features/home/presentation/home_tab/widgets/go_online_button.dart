@@ -34,29 +34,6 @@ class GoOnlineButton extends ConsumerWidget {
     required bool goingOnline,
   }) async {
     if (goingOnline) {
-      try {
-        final position = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
-            timeLimit: Duration(seconds: 5),
-          ),
-        );
-        if (position.isMocked) {
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: const Text('Fake location detected! Please disable GPS spoofing to go online.'),
-                backgroundColor: const Color(0xFFE53935),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          }
-          return;
-        }
-      } catch (e) {
-        debugPrint('Error checking location before online: $e');
-      }
-
       // Show selfie verification first, then confirmation dialog
       if (!context.mounted) return;
       showModalBottomSheet(

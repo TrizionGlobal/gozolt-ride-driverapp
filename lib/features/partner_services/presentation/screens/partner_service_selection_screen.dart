@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/routing/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../domain/models/partner_service_type.dart';
 import '../providers/partner_service_provider.dart';
 import '../providers/partner_availability_provider.dart';
+import '../../../driver/presentation/providers/driver_provider.dart';
 
-class PartnerServiceSelectionScreen extends ConsumerWidget {
+class PartnerServiceSelectionScreen extends ConsumerStatefulWidget {
   const PartnerServiceSelectionScreen({
     super.key,
     this.onServiceSelected,
@@ -15,9 +18,35 @@ class PartnerServiceSelectionScreen extends ConsumerWidget {
 
   final ValueChanged<PartnerServiceType>? onServiceSelected;
 
+  @override
+  ConsumerState<PartnerServiceSelectionScreen> createState() =>
+      _PartnerServiceSelectionScreenState();
+}
+
+class _PartnerServiceSelectionScreenState
+    extends ConsumerState<PartnerServiceSelectionScreen> {
+  bool _autoNavigated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final profileState = ref.read(driverProfileProvider);
+      if (!profileState.hasValue) {
+        ref.read(driverProfileProvider.notifier).fetchProfile();
+      } else {
+        final profile = profileState.value!;
+        final raw = profile.approvedServices.isNotEmpty
+            ? profile.approvedServices
+            : profile.selectedServices;
+        ref.read(partnerServiceProvider.notifier).setFromApiStrings(raw);
+      }
+    });
+  }
+
   void _selectService(
     BuildContext context,
-    WidgetRef ref,
     PartnerServiceType service,
   ) {
     final selected =
@@ -42,11 +71,11 @@ class PartnerServiceSelectionScreen extends ConsumerWidget {
       return;
     }
 
-    onServiceSelected?.call(service);
+    widget.onServiceSelected?.call(service);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final serviceState = ref.watch(
@@ -56,6 +85,20 @@ class PartnerServiceSelectionScreen extends ConsumerWidget {
     final availabilityState = ref.watch(
       partnerAvailabilityProvider,
     );
+
+    if (!_autoNavigated &&
+        !serviceState.isLoading &&
+        serviceState.approvedServices.length == 1 &&
+        serviceState.approvedServices.contains(PartnerServiceType.cabBooking)) {
+      _autoNavigated = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref
+            .read(partnerServiceProvider.notifier)
+            .selectService(PartnerServiceType.cabBooking);
+        context.go(RouteNames.home);
+      });
+    }
 
     final backgroundColor =
         isDark ? AppColors.backgroundDarker : AppColors.backgroundLight;
@@ -153,84 +196,94 @@ class PartnerServiceSelectionScreen extends ConsumerWidget {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  16,
-                  22,
-                  16,
-                  28,
-                ),
-                children: [
-                  _PartnerServiceCard(
-                    service: PartnerServiceType.cabBooking,
-                    icon: Icons.local_taxi_rounded,
-                    approved: serviceState.isApproved(
-                      PartnerServiceType.cabBooking,
-                    ),
-                    isDark: isDark,
-                    onTap: () {
-                      _selectService(
-                        context,
-                        ref,
-                        PartnerServiceType.cabBooking,
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  _PartnerServiceCard(
-                    service: PartnerServiceType.foodDelivery,
-                    icon: Icons.restaurant_rounded,
-                    approved: serviceState.isApproved(
-                      PartnerServiceType.foodDelivery,
-                    ),
-                    isDark: isDark,
-                    onTap: () {
-                      _selectService(
-                        context,
-                        ref,
-                        PartnerServiceType.foodDelivery,
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  _PartnerServiceCard(
-                    service: PartnerServiceType.groceryDelivery,
-                    icon: Icons.shopping_basket_rounded,
-                    approved: serviceState.isApproved(
-                      PartnerServiceType.groceryDelivery,
-                    ),
-                    isDark: isDark,
-                    onTap: () {
-                      _selectService(
-                        context,
-                        ref,
-                        PartnerServiceType.groceryDelivery,
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 22),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.verified_user_outlined,
-                        size: 17,
-                        color: secondaryTextColor,
+              child: serviceState.isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primaryGold,
                       ),
-                      const SizedBox(width: 7),
-                      Flexible(
-                        child: Text(
-                          'Only approved services can be selected',
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.bodySmall.copyWith(
-                            color: secondaryTextColor,
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(
+                        16,
+                        22,
+                        16,
+                        28,
+                      ),
+                      children: [
+                        if (serviceState.isApproved(
+                          PartnerServiceType.cabBooking,
+                        )) ...[
+                          _PartnerServiceCard(
+                            service: PartnerServiceType.cabBooking,
+                            icon: Icons.local_taxi_rounded,
+                            approved: true,
+                            isDark: isDark,
+                            onTap: () {
+                              _selectService(
+                                context,
+                                PartnerServiceType.cabBooking,
+                              );
+                            },
                           ),
+                          const SizedBox(height: 14),
+                        ],
+                        if (serviceState.isApproved(
+                          PartnerServiceType.foodDelivery,
+                        )) ...[
+                          _PartnerServiceCard(
+                            service: PartnerServiceType.foodDelivery,
+                            icon: Icons.restaurant_rounded,
+                            approved: true,
+                            isDark: isDark,
+                            onTap: () {
+                              _selectService(
+                                context,
+                                PartnerServiceType.foodDelivery,
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+                        if (serviceState.isApproved(
+                          PartnerServiceType.groceryDelivery,
+                        )) ...[
+                          _PartnerServiceCard(
+                            service: PartnerServiceType.groceryDelivery,
+                            icon: Icons.shopping_basket_rounded,
+                            approved: true,
+                            isDark: isDark,
+                            onTap: () {
+                              _selectService(
+                                context,
+                                PartnerServiceType.groceryDelivery,
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.verified_user_outlined,
+                              size: 17,
+                              color: secondaryTextColor,
+                            ),
+                            const SizedBox(width: 7),
+                            Flexible(
+                              child: Text(
+                                'Only approved services can be selected',
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: secondaryTextColor,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                      ],
+                    ),
             ),
           ],
         ),

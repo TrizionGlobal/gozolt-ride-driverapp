@@ -31,56 +31,35 @@ class AuthRemoteDataSource {
         'selectedServices': jsonEncode(selectedServices),
       };
 
-      if (data['profileImage'] != null) {
-        formDataMap['profileImage'] = await MultipartFile.fromFile(
-            data['profileImage'] as String,
-            filename: 'profile.jpg');
-      }
-      if (data['drivingLicense'] != null) {
-        formDataMap['drivingLicense'] = await MultipartFile.fromFile(
-            data['drivingLicense'] as String,
-            filename: 'license.jpg');
-      }
-      if (data['drivingLicenseBack'] != null) {
-        formDataMap['drivingLicenseBack'] = await MultipartFile.fromFile(
-            data['drivingLicenseBack'] as String,
-            filename: 'license_back.jpg');
-      }
-      if (data['cpcDocument'] != null) {
-        formDataMap['cpcDocument'] = await MultipartFile.fromFile(
-            data['cpcDocument'] as String,
-            filename: 'cpc.jpg');
-      }
-      if (data['idCardDocument'] != null) {
-        formDataMap['idCardDocument'] = await MultipartFile.fromFile(
-            data['idCardDocument'] as String,
-            filename: 'idcard.jpg');
-      }
-      if (data['policeConductDocument'] != null) {
-        formDataMap['policeConductDocument'] = await MultipartFile.fromFile(
-            data['policeConductDocument'] as String,
-            filename: 'police_conduct.jpg');
-      }
-      if (data['proofOfAddressDocument'] != null) {
-        formDataMap['proofOfAddressDocument'] = await MultipartFile.fromFile(
-            data['proofOfAddressDocument'] as String,
-            filename: 'proof_of_address.jpg');
-      }
-      if (data['medicalCertificateDocument'] != null) {
-        formDataMap['medicalCertificateDocument'] =
-            await MultipartFile.fromFile(
-                data['medicalCertificateDocument'] as String,
-                filename: 'medical_cert.jpg');
-      }
-      if (data['workPermitDocument'] != null) {
-        formDataMap['workPermitDocument'] = await MultipartFile.fromFile(
-            data['workPermitDocument'] as String,
-            filename: 'work_permit.jpg');
-      }
-      if (data['insuranceDocument'] != null) {
-        formDataMap['insuranceDocument'] = await MultipartFile.fromFile(
-            data['insuranceDocument'] as String,
-            filename: 'insurance.jpg');
+      final fileFields = <String, String>{
+        'profileImage': 'profile.jpg',
+        'drivingLicense': 'license.jpg',
+        'drivingLicenseBack': 'license_back.jpg',
+        'cpcDocument': 'cpc.jpg',
+        'idCardDocument': 'idcard.jpg',
+        'policeConductDocument': 'police_conduct.jpg',
+        'proofOfAddressDocument': 'proof_of_address.jpg',
+        'medicalCertificateDocument': 'medical_cert.jpg',
+        'workPermitDocument': 'work_permit.jpg',
+        'insuranceDocument': 'insurance.jpg',
+        'vehiclePhotoFront': 'vehicle_front.jpg',
+        'vehiclePhotoBack': 'vehicle_back.jpg',
+        'vehiclePhotoSide': 'vehicle_side.jpg',
+        'vehiclePhotoInterior': 'vehicle_interior.jpg',
+        'vehicleRegistrationDocument': 'vehicle_registration.jpg',
+        'roadworthinessDocument': 'roadworthiness.jpg',
+        'taxiLicenseDocument': 'taxi_license.jpg',
+      };
+      for (final entry in fileFields.entries) {
+        final path = data[entry.key];
+        if (path is String && path.isNotEmpty) {
+          formDataMap[entry.key] = await MultipartFile.fromFile(
+            path,
+            filename: entry.value,
+          );
+        } else {
+          formDataMap.remove(entry.key);
+        }
       }
 
       if (extraDocuments != null && extraDocuments.isNotEmpty) {

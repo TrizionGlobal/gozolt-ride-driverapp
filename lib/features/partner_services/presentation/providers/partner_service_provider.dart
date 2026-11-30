@@ -41,16 +41,21 @@ class PartnerServiceNotifier extends StateNotifier<PartnerServiceState> {
   PartnerServiceNotifier()
       : super(
           const PartnerServiceState(
-            // TODO(FOOD_GROCERY_API):
-            // Replace these temporary approvals with services returned
-            // by the authenticated partner-profile API.
-            approvedServices: {
-              PartnerServiceType.cabBooking,
-              PartnerServiceType.foodDelivery,
-              PartnerServiceType.groceryDelivery,
-            },
+            approvedServices: {},
+            isLoading: true,
           ),
         );
+
+  void setFromApiStrings(List<String> rawServices) {
+    final parsed = rawServices
+        .map(PartnerServiceType.fromApiValue)
+        .whereType<PartnerServiceType>()
+        .toSet();
+    final effective = parsed.isNotEmpty
+        ? parsed
+        : const <PartnerServiceType>{PartnerServiceType.cabBooking};
+    setApprovedServices(effective);
+  }
 
   bool selectService(PartnerServiceType service) {
     if (!state.isApproved(service)) {
