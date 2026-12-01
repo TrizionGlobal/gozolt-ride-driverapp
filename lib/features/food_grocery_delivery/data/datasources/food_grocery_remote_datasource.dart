@@ -110,14 +110,25 @@ class FoodGroceryDriverDatasource {
   }
 
   Future<void> updatePartnerAvailability({
-    required String serviceType,
-    required bool isOnline,
+    String? serviceType,
+    bool? isOnline,
+    List<String>? onlineServices,
   }) async {
     await _dio.patch(
       ApiConstants.driverPartnerAvailability,
       data: {
-        'serviceType': serviceType,
-        'isOnline': isOnline,
+        if (serviceType != null) 'serviceType': serviceType,
+        if (isOnline != null) 'isOnline': isOnline,
+        if (onlineServices != null) 'onlineServices': onlineServices,
+      },
+    );
+  }
+
+  Future<void> savePreferredServices(List<String> preferredServices) async {
+    await _dio.patch(
+      ApiConstants.driverPartnerAvailability,
+      data: {
+        'preferredServices': preferredServices,
       },
     );
   }

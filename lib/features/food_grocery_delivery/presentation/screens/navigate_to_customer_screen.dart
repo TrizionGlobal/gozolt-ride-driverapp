@@ -19,11 +19,13 @@ class NavigateToCustomerScreen extends ConsumerStatefulWidget {
     required this.serviceType,
     required this.onBack,
     required this.onArrivedAtCustomer,
+    this.onViewDetails,
   });
 
   final PartnerServiceType serviceType;
   final VoidCallback onBack;
   final VoidCallback onArrivedAtCustomer;
+  final VoidCallback? onViewDetails;
 
   @override
   ConsumerState<NavigateToCustomerScreen> createState() =>
@@ -257,6 +259,17 @@ class _NavigateToCustomerScreenState
             fontWeight: FontWeight.w700,
           ),
         ),
+        actions: [
+          if (widget.onViewDetails != null)
+            IconButton(
+              onPressed: widget.onViewDetails,
+              tooltip: 'Delivery details',
+              icon: Icon(
+                Icons.receipt_long_outlined,
+                color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
+              ),
+            ),
+        ],
       ),
       body: Column(
         children: [
@@ -303,14 +316,21 @@ class _NavigateToCustomerScreenState
                         : customerLocation.longitude,
                   );
 
+                  final hasSpan =
+                      (southwest.latitude - northeast.latitude).abs() > 0.0001 ||
+                          (southwest.longitude - northeast.longitude).abs() >
+                              0.0001;
+
                   await controller.animateCamera(
-                    CameraUpdate.newLatLngBounds(
-                      LatLngBounds(
-                        southwest: southwest,
-                        northeast: northeast,
-                      ),
-                      64,
-                    ),
+                    hasSpan
+                        ? CameraUpdate.newLatLngBounds(
+                            LatLngBounds(
+                              southwest: southwest,
+                              northeast: northeast,
+                            ),
+                            64,
+                          )
+                        : CameraUpdate.newLatLngZoom(customerLocation, 15.5),
                   );
                 }
               },

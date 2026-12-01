@@ -6,11 +6,26 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../../core/providers/dio_provider.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
+import '../../../../partner_services/domain/models/partner_service_type.dart';
 
 class SelfieVerificationScreen extends ConsumerStatefulWidget {
   final VoidCallback onVerified;
+  final VoidCallback? onSubmittedPending;
+  final bool showServiceSelection;
+  final Set<PartnerServiceType>? initialSelectedServices;
+  final List<PartnerServiceType>? availableServices;
+  final Future<void> Function(Set<PartnerServiceType> selected)?
+      onServicesConfirmed;
 
-  const SelfieVerificationScreen({super.key, required this.onVerified});
+  const SelfieVerificationScreen({
+    super.key,
+    required this.onVerified,
+    this.onSubmittedPending,
+    this.showServiceSelection = false,
+    this.initialSelectedServices,
+    this.availableServices,
+    this.onServicesConfirmed,
+  });
 
   @override
   ConsumerState<SelfieVerificationScreen> createState() =>
@@ -20,6 +35,39 @@ class SelfieVerificationScreen extends ConsumerStatefulWidget {
 class _SelfieVerificationScreenState extends ConsumerState<SelfieVerificationScreen> {
   XFile? _capturedImage;
   bool _isSubmitting = false;
+  late Set<PartnerServiceType> _selectedServices;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedServices = Set<PartnerServiceType>.from(
+      widget.initialSelectedServices ??
+          const {
+            PartnerServiceType.foodDelivery,
+            PartnerServiceType.groceryDelivery,
+          },
+    );
+  }
+
+  void _toggleService(PartnerServiceType service) {
+    final next = Set<PartnerServiceType>.from(_selectedServices);
+    if (next.contains(service)) {
+      if (next.length <= 1) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Select at least one service (Food or Grocery).'),
+            ),
+          );
+        return;
+      }
+      next.remove(service);
+    } else {
+      next.add(service);
+    }
+    setState(() => _selectedServices = next);
+  }
 
   Future<void> _takeSelfie() async {
     final picker = ImagePicker();
@@ -46,6 +94,9 @@ class _SelfieVerificationScreenState extends ConsumerState<SelfieVerificationScr
     setState(() => _isSubmitting = true);
 
     try {
+      if (widget.showServiceSelection && widget.onServicesConfirmed != null) {
+        await widget.onServicesConfirmed!(_selectedServices);
+      }
       final dio = ref.read(dioProvider);
       final formData = FormData.fromMap({
         'selfie': await MultipartFile.fromFile(
@@ -91,6 +142,7 @@ class _SelfieVerificationScreenState extends ConsumerState<SelfieVerificationScr
         );
         widget.onVerified();
       } else {
+        widget.onSubmittedPending?.call();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -129,7 +181,8 @@ class _SelfieVerificationScreenState extends ConsumerState<SelfieVerificationScr
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: MediaQuery.of(context).size.height * 0.75,
+      height: MediaQuery.of(context).size.height *
+          (widget.showServiceSelection ? 0.84 : 0.75),
       decoration: BoxDecoration(
         color: Theme.of(context).brightness == Brightness.dark 
           ? AppColors.backgroundPrimary 
@@ -165,6 +218,57 @@ class _SelfieVerificationScreenState extends ConsumerState<SelfieVerificationScr
             ),
             textAlign: TextAlign.center,
           ),
+          if (widget.showServiceSelection) ...[
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Receive orders for (select one or both)',
+                style: AppTextStyles.bodySmall.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).textTheme.bodyMedium?.color,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                if (widget.availableServices == null ||
+                    widget.availableServices!
+                        .contains(PartnerServiceType.foodDelivery))
+                  Expanded(
+                    child: _SelfieServiceChip(
+                      label: 'Food',
+                      icon: Icons.restaurant_rounded,
+                      selected: _selectedServices
+                          .contains(PartnerServiceType.foodDelivery),
+                      onTap: () =>
+                          _toggleService(PartnerServiceType.foodDelivery),
+                    ),
+                  ),
+                if ((widget.availableServices == null ||
+                        widget.availableServices!
+                            .contains(PartnerServiceType.foodDelivery)) &&
+                    (widget.availableServices == null ||
+                        widget.availableServices!
+                            .contains(PartnerServiceType.groceryDelivery)))
+                  const SizedBox(width: 10),
+                if (widget.availableServices == null ||
+                    widget.availableServices!
+                        .contains(PartnerServiceType.groceryDelivery))
+                  Expanded(
+                    child: _SelfieServiceChip(
+                      label: 'Grocery',
+                      icon: Icons.shopping_basket_rounded,
+                      selected: _selectedServices
+                          .contains(PartnerServiceType.groceryDelivery),
+                      onTap: () =>
+                          _toggleService(PartnerServiceType.groceryDelivery),
+                    ),
+                  ),
+              ],
+            ),
+          ],
           const Spacer(),
           // Image preview area
           Container(
@@ -292,6 +396,75 @@ class _SelfieVerificationScreenState extends ConsumerState<SelfieVerificationScr
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SelfieServiceChip extends StatelessWidget {
+  const _SelfieServiceChip({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.primaryGold
+              : (isDark ? const Color(0xFF1F2430) : const Color(0xFFF3F4F6)),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected
+                ? AppColors.primaryGold
+                : (isDark ? const Color(0xFF27272A) : const Color(0xFFE5E7EB)),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: selected
+                  ? const Color(0xFF04213C)
+                  : (isDark ? AppColors.textSecondary : AppColors.textSecondaryLight),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: AppTextStyles.bodySmall.copyWith(
+                fontWeight: FontWeight.w700,
+                color: selected
+                    ? const Color(0xFF04213C)
+                    : (isDark ? AppColors.textSecondary : AppColors.textSecondaryLight),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(
+              selected
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: 15,
+              color: selected
+                  ? const Color(0xFF04213C)
+                  : (isDark ? AppColors.textMuted : AppColors.textSecondaryLight),
+            ),
+          ],
+        ),
       ),
     );
   }

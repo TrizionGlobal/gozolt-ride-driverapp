@@ -1140,6 +1140,13 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               return 'Please upload your Vehicle Insurance Certificate';
             }
           }
+        } else if (state.request.vehicleType?.toUpperCase() != 'BICYCLE') {
+          if (state.request.vehiclePhotoFrontPath?.trim().isEmpty ?? true) {
+            return 'Please upload your delivery vehicle front photo';
+          }
+          if (state.request.vehiclePhotoBackPath?.trim().isEmpty ?? true) {
+            return 'Please upload your delivery vehicle back photo';
+          }
         }
 
         break;
@@ -1433,7 +1440,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     }) {
       return Padding(
         padding: const EdgeInsets.symmetric(
-          vertical: 9,
+          vertical: 7,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1443,6 +1450,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               child: Text(
                 label,
                 style: AppTextStyles.bodySmall.copyWith(
+                  fontSize: 12.5,
                   color: AppColors.textMuted,
                   fontWeight: FontWeight.w500,
                 ),
@@ -1454,7 +1462,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               child: Text(
                 value,
                 textAlign: TextAlign.end,
-                style: AppTextStyles.bodyMedium.copyWith(
+                style: AppTextStyles.bodySmall.copyWith(
+                  fontSize: 13,
                   color: isDark
                       ? AppColors.textPrimary
                       : AppColors.textPrimaryLight,
@@ -1480,10 +1489,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     }) {
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: isDark ? Colors.white12 : Colors.grey.shade200,
           ),
@@ -1494,18 +1503,19 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             Row(
               children: [
                 Container(
-                  width: 30,
-                  height: 30,
+                  width: 26,
+                  height: 26,
                   decoration: BoxDecoration(
                     color: AppColors.primaryGold.withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(7),
                   ),
-                  child: Icon(icon, size: 17, color: AppColors.primaryGold),
+                  child: Icon(icon, size: 15, color: AppColors.primaryGold),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Text(
                   title,
                   style: AppTextStyles.titleSmall.copyWith(
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: isDark
                         ? AppColors.textPrimary
@@ -1514,7 +1524,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             buildLightDivider(),
             ...rows,
           ],
@@ -1621,20 +1631,22 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       children: [
         Text(
           'Review your application',
-          style: AppTextStyles.titleLarge.copyWith(
+          style: AppTextStyles.titleMedium.copyWith(
+            fontSize: 18,
             color: AppColors.primaryGold,
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Text(
           'Please verify your details before submitting.',
           style: AppTextStyles.bodySmall.copyWith(
+            fontSize: 12.5,
             color: AppColors.textMuted,
-            height: 1.4,
+            height: 1.35,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         buildSectionCard(
           title: 'Personal & Licence',
           icon: Icons.person_outline_rounded,
@@ -1668,7 +1680,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             ],
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         buildSectionCard(
           title: 'Service & Vehicle',
           icon: Icons.directions_car_outlined,
@@ -1720,7 +1732,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             ],
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         buildSectionCard(
           title: 'Documents & Photos',
           icon: Icons.folder_copy_outlined,
@@ -1739,6 +1751,13 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               buildReviewRow(
                 label: 'Vehicle Documents',
                 value: '$vehicleDocsCount uploaded',
+              ),
+            ] else if (!hasCabService &&
+                state.request.vehicleType?.toUpperCase() != 'BICYCLE') ...[
+              buildLightDivider(),
+              buildReviewRow(
+                label: 'Vehicle Photos',
+                value: '$vehiclePhotosCount / 3 uploaded',
               ),
             ],
           ],
@@ -2070,10 +2089,12 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                 );
               },
               hintText: 'e.g. ABC 123',
+              textCapitalization: TextCapitalization.characters,
               inputFormatters: [
                 FilteringTextInputFormatter.allow(
                   RegExp(r'[A-Za-z0-9 -]'),
                 ),
+                _UpperCaseTextFormatter(),
                 LengthLimitingTextInputFormatter(20),
               ],
             ),
@@ -2087,6 +2108,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           (v) => notifier.setEmail(v),
           keyboardType: TextInputType.emailAddress,
           hintText: 'name@example.com',
+          maxLength: 30,
         ),
         const SizedBox(height: 16),
 
@@ -2460,6 +2482,67 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               );
             },
             onRemove: () => notifier.setTaxiLicenseDocumentPath(''),
+          ),
+          const SizedBox(height: 16),
+        ],
+
+        if (!hasCabService &&
+            state.request.vehicleType?.toUpperCase() != 'BICYCLE') ...[
+          const SizedBox(height: 8),
+          Divider(
+            height: 32,
+            thickness: 1,
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Colors.white12
+                : Colors.grey.shade200,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Delivery Vehicle Photos',
+            style: AppTextStyles.titleMedium.copyWith(
+              color: AppColors.primaryGold,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _buildUploadCard(
+            'Vehicle Photo (Front) *',
+            state.request.vehiclePhotoFrontPath,
+            () {
+              _showUploadSourceSheet(
+                title: 'Upload Vehicle Front Photo',
+                allowFiles: false,
+                onPicked: (path) => notifier.setVehiclePhotoFrontPath(path),
+              );
+            },
+            onRemove: () => notifier.setVehiclePhotoFrontPath(''),
+          ),
+          const SizedBox(height: 12),
+          _buildUploadCard(
+            'Vehicle Photo (Back) *',
+            state.request.vehiclePhotoBackPath,
+            () {
+              _showUploadSourceSheet(
+                title: 'Upload Vehicle Back Photo',
+                allowFiles: false,
+                onPicked: (path) => notifier.setVehiclePhotoBackPath(path),
+              );
+            },
+            onRemove: () => notifier.setVehiclePhotoBackPath(''),
+          ),
+          const SizedBox(height: 12),
+          _buildUploadCard(
+            'Vehicle Photo (Side)',
+            state.request.vehiclePhotoSidePath,
+            () {
+              _showUploadSourceSheet(
+                title: 'Upload Vehicle Side Photo',
+                allowFiles: false,
+                onPicked: (path) => notifier.setVehiclePhotoSidePath(path),
+              );
+            },
+            isRequired: false,
+            onRemove: () => notifier.setVehiclePhotoSidePath(''),
           ),
           const SizedBox(height: 16),
         ],

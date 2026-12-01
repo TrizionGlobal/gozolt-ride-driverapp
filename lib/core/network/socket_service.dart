@@ -32,6 +32,7 @@ class SocketService {
 
   // Food & Grocery stream controllers
   final _onFoodGroceryRequestController = StreamController<Map<String, dynamic>>.broadcast();
+  final _onFoodGroceryRequestCancelledController = StreamController<Map<String, dynamic>>.broadcast();
   final _onFoodGroceryOrderStatusController = StreamController<Map<String, dynamic>>.broadcast();
   final _onFoodGroceryPickupStatusController = StreamController<Map<String, dynamic>>.broadcast();
   final _onFoodGroceryChatController = StreamController<Map<String, dynamic>>.broadcast();
@@ -51,6 +52,8 @@ class SocketService {
 
   // Food & Grocery stream getters
   Stream<Map<String, dynamic>> get onFoodGroceryRequest => _onFoodGroceryRequestController.stream;
+  Stream<Map<String, dynamic>> get onFoodGroceryRequestCancelled =>
+      _onFoodGroceryRequestCancelledController.stream;
   Stream<Map<String, dynamic>> get onFoodGroceryOrderStatus => _onFoodGroceryOrderStatusController.stream;
   Stream<Map<String, dynamic>> get onFoodGroceryPickupStatus => _onFoodGroceryPickupStatusController.stream;
   Stream<Map<String, dynamic>> get onFoodGroceryChatMessage => _onFoodGroceryChatController.stream;
@@ -179,6 +182,15 @@ class SocketService {
       }
     });
 
+    _socket!.on('food_grocery:request:cancelled', (data) {
+      _log('[DriverSocket] Food/Grocery delivery cancelled: $data');
+      if (data is Map<String, dynamic>) {
+        _onFoodGroceryRequestCancelledController.add(data);
+      } else if (data is Map) {
+        _onFoodGroceryRequestCancelledController.add(Map<String, dynamic>.from(data));
+      }
+    });
+
     _socket!.on('food_grocery:order:status', (data) {
       _log('[DriverSocket] Food/Grocery order status changed: $data');
       if (data is Map<String, dynamic>) {
@@ -304,6 +316,7 @@ class SocketService {
     _onPaymentChangedController.close();
     _onTipAddedController.close();
     _onFoodGroceryRequestController.close();
+    _onFoodGroceryRequestCancelledController.close();
     _onFoodGroceryOrderStatusController.close();
     _onFoodGroceryPickupStatusController.close();
     _onFoodGroceryChatController.close();

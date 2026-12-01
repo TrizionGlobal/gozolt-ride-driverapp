@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../../../../core/providers/storage_provider.dart';
+import '../../../../driver/presentation/providers/driver_provider.dart';
 import '../../../../driver/presentation/providers/driver_status_provider.dart';
 import 'selfie_verification_screen.dart';
 import 'package:geolocator/geolocator.dart';
@@ -34,6 +35,27 @@ class GoOnlineButton extends ConsumerWidget {
     required bool goingOnline,
   }) async {
     if (goingOnline) {
+      final isSelfiePending =
+          ref.read(driverProfileProvider).valueOrNull?.isSelfiePending ?? false;
+      if (isSelfiePending) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: const Text(
+                  'Your selfie is already under admin verification. Please wait for approval.',
+                ),
+                backgroundColor: const Color(0xFFFACC15),
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            );
+        }
+        return;
+      }
       // Show selfie verification first, then confirmation dialog
       if (!context.mounted) return;
       showModalBottomSheet(
@@ -41,6 +63,9 @@ class GoOnlineButton extends ConsumerWidget {
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (_) => SelfieVerificationScreen(
+          onSubmittedPending: () {
+            ref.read(driverProfileProvider.notifier).fetchProfile();
+          },
           onVerified: () {
       if (context.mounted) {
         showDialog(

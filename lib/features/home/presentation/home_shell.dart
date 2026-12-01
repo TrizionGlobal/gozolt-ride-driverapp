@@ -30,6 +30,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   bool _isPopping = false;
   StreamSubscription? _tipSub;
   StreamSubscription? _notifSub;
+  Timer? _statusSyncTimer;
   @override
   void initState() {
     super.initState();
@@ -76,7 +77,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
         );
       } else if (type == 'SELFIE_VERIFICATION_REJECTED') {
         final reason = data['reason']?.toString() ?? '';
-        ref.read(driverProfileProvider.notifier).fetchProfile();
+        ref.read(driverProfileProvider.notifier).silentRefreshProfile();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -90,6 +91,15 @@ class _HomeShellState extends ConsumerState<HomeShell>
         );
       }
     });
+
+    // Periodically sync online status while offline so admin selfie approval
+    // automatically flips the driver online within seconds even without FCM.
+    _statusSyncTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted) return;
+      if (ref.read(driverStatusProvider).isOffline) {
+        ref.read(driverProfileProvider.notifier).silentRefreshProfile();
+      }
+    });
   }
 
   @override
@@ -97,6 +107,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
     WidgetsBinding.instance.removeObserver(this);
     _tipSub?.cancel();
     _notifSub?.cancel();
+    _statusSyncTimer?.cancel();
     super.dispose();
   }
 
@@ -104,7 +115,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       // Refresh profile (syncs admin-approved online state & WebSocket)
-      ref.read(driverProfileProvider.notifier).fetchProfile();
+      ref.read(driverProfileProvider.notifier).silentRefreshProfile();
       // App came back to foreground — reconnect WebSocket if driver is online
       final driverStatus = ref.read(driverStatusProvider);
       final socketService = ref.read(socketServiceProvider);

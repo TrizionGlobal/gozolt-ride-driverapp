@@ -271,6 +271,13 @@ class PickupAtBusinessScreen extends ConsumerWidget {
           fontWeight: FontWeight.w700,
         ),
       ),
+      actions: [
+        IconButton(
+          onPressed: onBack,
+          tooltip: 'View map location',
+          icon: const Icon(Icons.map_outlined),
+        ),
+      ],
     );
   }
 }

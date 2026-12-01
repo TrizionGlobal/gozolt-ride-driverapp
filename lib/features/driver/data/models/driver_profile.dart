@@ -108,8 +108,12 @@ class DriverProfile {
   final bool editBankDetails;
   final String driverType;
   final bool isOnline;
+  final String selfieVerificationStatus;
   final List<String> approvedServices;
   final List<String> selectedServices;
+
+  bool get isSelfiePending =>
+      selfieVerificationStatus.toUpperCase() == 'PENDING' && !isOnline;
 
   const DriverProfile({
     required this.id,
@@ -132,6 +136,7 @@ class DriverProfile {
     this.editBankDetails = false,
     this.driverType = 'FLEET',
     this.isOnline = false,
+    this.selfieVerificationStatus = 'NONE',
     this.approvedServices = const [],
     this.selectedServices = const [],
   });
@@ -167,6 +172,10 @@ class DriverProfile {
       editBankDetails: json['editBankDetails'] as bool? ?? false,
       driverType: (json['driverType'] as String? ?? 'FLEET').trim().toUpperCase(),
       isOnline: json['isOnline'] as bool? ?? false,
+      selfieVerificationStatus:
+          (json['selfieVerificationStatus'] as String? ?? 'NONE')
+              .trim()
+              .toUpperCase(),
       approvedServices: (json['approvedServices'] as List<dynamic>?)
               ?.map((e) => e.toString().trim().toUpperCase())
               .where((e) => e.isNotEmpty)

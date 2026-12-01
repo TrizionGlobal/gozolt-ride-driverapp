@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +8,9 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
 import '../../../partner_services/presentation/providers/partner_service_provider.dart';
 import '../providers/food_grocery_delivery_home_provider.dart';
+import '../../../driver/presentation/providers/location_provider.dart';
+import '../../../home/presentation/home_tab/widgets/selfie_verification_screen.dart';
+import '../../../home/presentation/home_tab/widgets/status_confirmation_dialog.dart';
 import '../../../partner_services/presentation/providers/partner_availability_provider.dart';
 import '../../domain/models/active_delivery_summary.dart';
 import '../../../home/presentation/widgets/bottom_nav_bar.dart';
@@ -45,9 +47,23 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Keep live GPS location tracking active while online for Food/Grocery delivery
+    ref.watch(locationUpdateProvider);
+
     ref.listen(
       foodGroceryDeliveryHomeProvider(serviceType),
       (prev, next) {
+        if (next.errorMessage != null &&
+            prev?.errorMessage != next.errorMessage) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(next.errorMessage!),
+                backgroundColor: AppColors.error,
+              ),
+            );
+        }
         if (next.pendingIncomingOffer != null &&
             prev?.pendingIncomingOffer != next.pendingIncomingOffer) {
           ref
@@ -78,10 +94,6 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
 
     final availabilityState = ref.watch(
       partnerAvailabilityProvider,
-    );
-
-    final availabilityNotifier = ref.read(
-      partnerAvailabilityProvider.notifier,
     );
 
     final isServiceOnline = availabilityState.isServiceOnline(
@@ -127,7 +139,12 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    serviceType.displayName,
+                    partnerServiceState.approvedServices
+                                .contains(PartnerServiceType.foodDelivery) &&
+                            partnerServiceState.approvedServices
+                                .contains(PartnerServiceType.groceryDelivery)
+                        ? 'Food & Grocery Delivery'
+                        : serviceType.displayName,
                     style: AppTextStyles.titleMedium.copyWith(
                       color: primaryTextColor,
                       fontWeight: FontWeight.w700,
@@ -147,24 +164,6 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
             ),
           ],
         ),
-        actions: [
-          if (onChangeService != null)
-            IconButton(
-              onPressed: homeState.hasActiveDelivery && !kDebugMode
-                  ? null
-                  : onChangeService,
-              tooltip: homeState.hasActiveDelivery && !kDebugMode
-                  ? 'Complete your active delivery first'
-                  : 'Change service',
-              icon: Icon(
-                Icons.grid_view_rounded,
-                color: homeState.hasActiveDelivery
-                    ? AppColors.textMuted
-                    : primaryTextColor,
-              ),
-            ),
-          const SizedBox(width: 6),
-        ],
       ),
       body: SafeArea(
         top: false,
@@ -193,24 +192,112 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
             if (showIndividualAvailability) ...[
               _AvailabilityCard(
                 isDark: isDark,
-                isOnline: isServiceOnline,
+                isOnline: homeState.isOnline,
                 isUpdating: availabilityState.isUpdating ||
                     homeState.isUpdatingAvailability,
                 onChanged: (value) async {
-                  final success = await availabilityNotifier.setServiceOnline(
-                    service: serviceType,
-                    value: value,
-                    approvedServices: partnerServiceState.approvedServices,
-                  );
-
-                  if (!success) {
-                    return;
+                  Future<void> applyToggle(bool online) async {
+                    await homeNotifier.setOnline(online);
                   }
 
-                  // Keeps the existing delivery-home provider synchronized until
-                  // availability is supplied by the backend API.
-                  homeNotifier.setOnline(value);
+                  if (value) {
+                    if (homeState.isSelfiePending) {
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Your selfie is already under admin verification. Please wait for approval.',
+                            ),
+                          ),
+                        );
+                      return;
+                    }
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => SelfieVerificationScreen(
+                        showServiceSelection: true,
+                        initialSelectedServices:
+                            homeState.selectedOrderServices,
+                        availableServices:
+                            partnerServiceState.approvedServices.toList(),
+                        onServicesConfirmed: (selected) =>
+                            homeNotifier.setOrderServices(selected),
+                        onSubmittedPending: () =>
+                            homeNotifier.setSelfiePending(true),
+                        onVerified: () {
+                          if (!context.mounted) return;
+                          showDialog(
+                            context: context,
+                            builder: (_) => StatusConfirmationDialog(
+                              goingOnline: true,
+                              onConfirm: () => applyToggle(true),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  } else {
+                    showDialog(
+                      context: context,
+                      builder: (_) => StatusConfirmationDialog(
+                        goingOnline: false,
+                        onConfirm: () => applyToggle(false),
+                      ),
+                    );
+                  }
                 },
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (!homeState.isOnline && homeState.isSelfiePending) ...[
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryGold.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.primaryGold.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.hourglass_top_rounded,
+                      color: AppColors.primaryGold,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Selfie Verification Pending',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? AppColors.textPrimary
+                                  : AppColors.textPrimaryLight,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            'Your selfie has been uploaded for admin verification. You will automatically go online once approved.',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: isDark
+                                  ? AppColors.textSecondary
+                                  : AppColors.textSecondaryLight,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 16),
             ],

@@ -8,6 +8,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/custom_marker_painter.dart';
 import '../../../driver/presentation/providers/location_provider.dart';
+import '../../../driver/presentation/providers/driver_provider.dart';
 import '../../../driver/presentation/providers/driver_status_provider.dart';
 import '../../../ride/data/models/ride_status.dart';
 import '../../../ride/presentation/providers/ride_session_provider.dart';
@@ -757,6 +758,45 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen>
                   MapOverlayButtons(
                     onMyLocationTap: _goToCurrentLocation,
                   ),
+                  if (driverStatus.isOffline &&
+                      (ref.watch(driverProfileProvider).valueOrNull?.isSelfiePending ??
+                          false)) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF141821).withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.primaryGold.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.hourglass_top_rounded,
+                            color: AppColors.primaryGold,
+                            size: 20,
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Selfie Verification Pending — You will automatically go online once approved by admin.',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   const GoOnlineButton(),
                 ],

@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import '../../../../core/network/socket_service.dart';
 import 'driver_provider.dart';
 import 'driver_status_provider.dart';
+import '../../../partner_services/presentation/providers/partner_availability_provider.dart';
 
 // Location uses real GPS
 
@@ -57,12 +58,16 @@ final locationUpdateProvider = Provider<LocationUpdateService>((ref) {
   final repository = ref.watch(driverRepositoryProvider);
   final socketService = ref.watch(socketServiceProvider);
   final driverStatus = ref.watch(driverStatusProvider);
+  final partnerAvailability = ref.watch(partnerAvailabilityProvider);
   
   final service = LocationUpdateService(repository, socketService, (pos) {
     ref.read(driverPositionProvider.notifier).state = pos;
   });
 
-  if (driverStatus.isOnline || driverStatus.isOnRide) {
+  final hasFoodGroceryActive =
+      partnerAvailability.onlineServices.isNotEmpty || partnerAvailability.isBusy;
+
+  if (driverStatus.isOnline || driverStatus.isOnRide || hasFoodGroceryActive) {
     service.startTracking();
   } else {
     service.stopTracking();

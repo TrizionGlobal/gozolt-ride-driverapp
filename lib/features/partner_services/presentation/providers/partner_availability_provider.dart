@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/socket_service.dart';
+import '../../../../core/providers/storage_provider.dart';
 import '../../../food_grocery_delivery/data/datasources/food_grocery_remote_datasource.dart';
 import '../../domain/models/partner_service_type.dart';
 
@@ -171,7 +172,14 @@ class PartnerAvailabilityNotifier
           state.onlineServices
               .where((s) => s != service)
               .isNotEmpty;
-      _ref.read(socketServiceProvider).setFoodGroceryOnline(willAnyBeOnline);
+      final socketService = _ref.read(socketServiceProvider);
+      socketService.setFoodGroceryOnline(willAnyBeOnline);
+      if (willAnyBeOnline && !socketService.isConnected) {
+        final token = await _ref.read(secureStorageProvider).getAccessToken();
+        if (token != null) {
+          socketService.connect(token);
+        }
+      }
     } catch (_) {}
 
     final updatedServices = Set<PartnerServiceType>.from(state.onlineServices);

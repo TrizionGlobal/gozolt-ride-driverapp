@@ -17,11 +17,13 @@ class NavigateToPickupScreen extends ConsumerStatefulWidget {
     required this.serviceType,
     required this.onBack,
     required this.onArrivedAtPickup,
+    this.onViewDetails,
   });
 
   final PartnerServiceType serviceType;
   final VoidCallback onBack;
   final VoidCallback onArrivedAtPickup;
+  final VoidCallback? onViewDetails;
 
   @override
   ConsumerState<NavigateToPickupScreen> createState() =>
@@ -255,6 +257,17 @@ class _NavigateToPickupScreenState
             fontWeight: FontWeight.w700,
           ),
         ),
+        actions: [
+          if (widget.onViewDetails != null)
+            IconButton(
+              onPressed: widget.onViewDetails,
+              tooltip: 'Delivery details',
+              icon: Icon(
+                Icons.receipt_long_outlined,
+                color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
+              ),
+            ),
+        ],
       ),
       body: Column(
         children: [
@@ -301,14 +314,21 @@ class _NavigateToPickupScreenState
                         : pickupLocation.longitude,
                   );
 
+                  final hasSpan =
+                      (southwest.latitude - northeast.latitude).abs() > 0.0001 ||
+                          (southwest.longitude - northeast.longitude).abs() >
+                              0.0001;
+
                   await controller.animateCamera(
-                    CameraUpdate.newLatLngBounds(
-                      LatLngBounds(
-                        southwest: southwest,
-                        northeast: northeast,
-                      ),
-                      64,
-                    ),
+                    hasSpan
+                        ? CameraUpdate.newLatLngBounds(
+                            LatLngBounds(
+                              southwest: southwest,
+                              northeast: northeast,
+                            ),
+                            64,
+                          )
+                        : CameraUpdate.newLatLngZoom(pickupLocation, 15.5),
                   );
                 }
               },

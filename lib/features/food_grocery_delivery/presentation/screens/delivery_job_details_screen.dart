@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
 import '../../domain/models/delivery_job.dart';
+import '../../domain/models/delivery_job_stage.dart';
 import '../providers/food_grocery_delivery_session_provider.dart';
 
 class DeliveryJobDetailsScreen extends ConsumerWidget {
@@ -14,11 +15,13 @@ class DeliveryJobDetailsScreen extends ConsumerWidget {
     required this.serviceType,
     required this.onBackToHome,
     required this.onNavigateToPickup,
+    this.onNavigateToCustomer,
   });
 
   final PartnerServiceType serviceType;
   final VoidCallback onBackToHome;
   final VoidCallback onNavigateToPickup;
+  final VoidCallback? onNavigateToCustomer;
 
   Future<void> _callPhone(
     BuildContext context,
@@ -167,12 +170,31 @@ class DeliveryJobDetailsScreen extends ConsumerWidget {
           child: SizedBox(
             height: 50,
             child: ElevatedButton.icon(
-              onPressed: onNavigateToPickup,
+              onPressed: () {
+                final isPostPickup = job.stage == DeliveryJobStage.pickedUp ||
+                    job.stage == DeliveryJobStage.navigatingToCustomer ||
+                    job.stage == DeliveryJobStage.arrivedAtCustomer ||
+                    job.stage == DeliveryJobStage.handoverVerification ||
+                    job.stage == DeliveryJobStage.cashCollection;
+                if (isPostPickup && onNavigateToCustomer != null) {
+                  onNavigateToCustomer!();
+                } else {
+                  onNavigateToPickup();
+                }
+              },
               icon: const Icon(
                 Icons.navigation_rounded,
                 size: 20,
               ),
-              label: Text(job.pickupActionLabel),
+              label: Text(
+                (job.stage == DeliveryJobStage.pickedUp ||
+                        job.stage == DeliveryJobStage.navigatingToCustomer ||
+                        job.stage == DeliveryJobStage.arrivedAtCustomer ||
+                        job.stage == DeliveryJobStage.handoverVerification ||
+                        job.stage == DeliveryJobStage.cashCollection)
+                    ? 'Navigate to customer'
+                    : job.pickupActionLabel,
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryGold,
                 foregroundColor: const Color(0xFF04213C),

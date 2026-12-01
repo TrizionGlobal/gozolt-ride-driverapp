@@ -128,7 +128,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             onServiceSelected: (service) {
               switch (service) {
                 case PartnerServiceType.cabBooking:
-                  context.push(RouteNames.home);
+                  context.go(RouteNames.home);
 
                 case PartnerServiceType.foodDelivery:
                   context.go(RouteNames.foodDeliveryHome);
@@ -153,8 +153,27 @@ final routerProvider = Provider<GoRouter>((ref) {
               context.go(RouteNames.partnerServices);
             },
             onContinueDelivery: () {
-              context.push(
-                RouteNames.foodDeliveryJobDetails,
+              final stage = ref
+                      .read(
+                        foodGroceryDeliverySessionProvider(
+                          PartnerServiceType.foodDelivery,
+                        ),
+                      )
+                      .activeJob
+                      ?.stage ??
+                  ref
+                      .read(
+                        foodGroceryDeliveryHomeProvider(
+                          PartnerServiceType.foodDelivery,
+                        ),
+                      )
+                      .activeDelivery
+                      ?.stage;
+              context.go(
+                _routeForDeliveryStage(
+                  PartnerServiceType.foodDelivery,
+                  stage,
+                ),
               );
             },
             onSimulateIncomingRequest: () {
@@ -192,7 +211,27 @@ final routerProvider = Provider<GoRouter>((ref) {
           return IncomingDeliveryRequestScreen(
             serviceType: PartnerServiceType.foodDelivery,
             onAccepted: () {
-              context.go(RouteNames.foodDeliveryHome);
+              ref
+                  .read(
+                    foodGroceryDeliverySessionProvider(
+                      PartnerServiceType.foodDelivery,
+                    ).notifier,
+                  )
+                  .updateStage(
+                    DeliveryJobStage.navigatingToPickup,
+                  );
+
+              ref
+                  .read(
+                    foodGroceryDeliveryHomeProvider(
+                      PartnerServiceType.foodDelivery,
+                    ).notifier,
+                  )
+                  .updateActiveDeliveryStage(
+                    DeliveryJobStage.navigatingToPickup,
+                  );
+
+              context.go(RouteNames.foodDeliveryNavigateToPickup);
             },
             onDeclined: () {
               context.go(RouteNames.foodDeliveryHome);
@@ -211,8 +250,27 @@ final routerProvider = Provider<GoRouter>((ref) {
               context.go(RouteNames.partnerServices);
             },
             onContinueDelivery: () {
-              context.push(
-                RouteNames.groceryDeliveryJobDetails,
+              final stage = ref
+                      .read(
+                        foodGroceryDeliverySessionProvider(
+                          PartnerServiceType.groceryDelivery,
+                        ),
+                      )
+                      .activeJob
+                      ?.stage ??
+                  ref
+                      .read(
+                        foodGroceryDeliveryHomeProvider(
+                          PartnerServiceType.groceryDelivery,
+                        ),
+                      )
+                      .activeDelivery
+                      ?.stage;
+              context.go(
+                _routeForDeliveryStage(
+                  PartnerServiceType.groceryDelivery,
+                  stage,
+                ),
               );
             },
             onSimulateIncomingRequest: () {
@@ -250,7 +308,27 @@ final routerProvider = Provider<GoRouter>((ref) {
           return IncomingDeliveryRequestScreen(
             serviceType: PartnerServiceType.groceryDelivery,
             onAccepted: () {
-              context.go(RouteNames.groceryDeliveryHome);
+              ref
+                  .read(
+                    foodGroceryDeliverySessionProvider(
+                      PartnerServiceType.groceryDelivery,
+                    ).notifier,
+                  )
+                  .updateStage(
+                    DeliveryJobStage.navigatingToPickup,
+                  );
+
+              ref
+                  .read(
+                    foodGroceryDeliveryHomeProvider(
+                      PartnerServiceType.groceryDelivery,
+                    ).notifier,
+                  )
+                  .updateActiveDeliveryStage(
+                    DeliveryJobStage.navigatingToPickup,
+                  );
+
+              context.go(RouteNames.groceryDeliveryNavigateToPickup);
             },
             onDeclined: () {
               context.go(RouteNames.groceryDeliveryHome);
@@ -293,6 +371,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                 RouteNames.foodDeliveryNavigateToPickup,
               );
             },
+            onNavigateToCustomer: () {
+              context.go(
+                RouteNames.foodDeliveryNavigateToCustomer,
+              );
+            },
           );
         },
       ),
@@ -331,6 +414,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                 RouteNames.groceryDeliveryNavigateToPickup,
               );
             },
+            onNavigateToCustomer: () {
+              context.go(
+                RouteNames.groceryDeliveryNavigateToCustomer,
+              );
+            },
           );
         },
       ),
@@ -343,6 +431,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             serviceType: PartnerServiceType.foodDelivery,
             onBack: () {
               context.go(
+                RouteNames.foodDeliveryHome,
+              );
+            },
+            onViewDetails: () {
+              context.push(
                 RouteNames.foodDeliveryJobDetails,
               );
             },
@@ -391,6 +484,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             serviceType: PartnerServiceType.groceryDelivery,
             onBack: () {
               context.go(
+                RouteNames.groceryDeliveryHome,
+              );
+            },
+            onViewDetails: () {
+              context.push(
                 RouteNames.groceryDeliveryJobDetails,
               );
             },
@@ -615,7 +713,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             serviceType: PartnerServiceType.foodDelivery,
             onBack: () {
               context.go(
-                RouteNames.foodDeliveryPickupVerification,
+                RouteNames.foodDeliveryHome,
+              );
+            },
+            onViewDetails: () {
+              context.push(
+                RouteNames.foodDeliveryJobDetails,
               );
             },
             onArrivedAtCustomer: () {
@@ -663,7 +766,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             serviceType: PartnerServiceType.groceryDelivery,
             onBack: () {
               context.go(
-                RouteNames.groceryDeliveryPickupVerification,
+                RouteNames.groceryDeliveryHome,
+              );
+            },
+            onViewDetails: () {
+              context.push(
+                RouteNames.groceryDeliveryJobDetails,
               );
             },
             onArrivedAtCustomer: () {
@@ -1411,3 +1519,44 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
   );
 });
+
+String _routeForDeliveryStage(
+  PartnerServiceType serviceType,
+  DeliveryJobStage? stage,
+) {
+  final isFood = serviceType == PartnerServiceType.foodDelivery;
+  switch (stage) {
+    case DeliveryJobStage.pickedUp:
+    case DeliveryJobStage.navigatingToCustomer:
+      return isFood
+          ? RouteNames.foodDeliveryNavigateToCustomer
+          : RouteNames.groceryDeliveryNavigateToCustomer;
+    case DeliveryJobStage.arrivedAtCustomer:
+    case DeliveryJobStage.handoverVerification:
+      return isFood
+          ? RouteNames.foodDeliveryCustomerHandover
+          : RouteNames.groceryDeliveryCustomerHandover;
+    case DeliveryJobStage.cashCollection:
+      return isFood
+          ? RouteNames.foodDeliveryCashCollection
+          : RouteNames.groceryDeliveryCashCollection;
+    case DeliveryJobStage.pickupVerification:
+      return isFood
+          ? RouteNames.foodDeliveryPickupVerification
+          : RouteNames.groceryDeliveryPickupVerification;
+    case DeliveryJobStage.arrivedAtPickup:
+    case DeliveryJobStage.waitingForOrder:
+    case DeliveryJobStage.readyForPickup:
+      return isFood
+          ? RouteNames.foodDeliveryPickup
+          : RouteNames.groceryDeliveryPickup;
+    case DeliveryJobStage.accepted:
+    case DeliveryJobStage.navigatingToPickup:
+    case DeliveryJobStage.completed:
+    case DeliveryJobStage.cancelled:
+    case null:
+      return isFood
+          ? RouteNames.foodDeliveryNavigateToPickup
+          : RouteNames.groceryDeliveryNavigateToPickup;
+  }
+}

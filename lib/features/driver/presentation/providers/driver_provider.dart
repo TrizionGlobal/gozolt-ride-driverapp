@@ -31,6 +31,14 @@ class DriverProfileNotifier extends StateNotifier<AsyncValue<DriverProfile>> {
 
   Future<void> fetchProfile() async {
     state = const AsyncValue.loading();
+    await _loadAndSyncProfile(showError: true);
+  }
+
+  Future<void> silentRefreshProfile() async {
+    await _loadAndSyncProfile(showError: false);
+  }
+
+  Future<void> _loadAndSyncProfile({required bool showError}) async {
     final result = await _repository.getProfile();
     switch (result) {
       case ApiSuccess(:final data):
@@ -45,7 +53,9 @@ class DriverProfileNotifier extends StateNotifier<AsyncValue<DriverProfile>> {
               token: token,
             );
       case ApiFailure(:final exception):
-        state = AsyncValue.error(exception.message, StackTrace.current);
+        if (showError) {
+          state = AsyncValue.error(exception.message, StackTrace.current);
+        }
     }
   }
 
