@@ -1,9 +1,12 @@
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 abstract final class ApiConstants {
   // ── Config ──────────────────────────────────────────────
   static const String appVersion = '/config/app-version';
 
   // ── Base URL ───────────────────────────────────────────
-  static const bool useLocal = false;
+  static const bool useLocal = true;
 
   static const String baseUrl = useLocal 
       ? 'http://192.168.1.2:4000/v1' 
@@ -84,6 +87,23 @@ abstract final class ApiConstants {
 
   // Driver avatar
   static const String driverAvatar = '/drivers/me/avatar';
+
+  // ── Food & Grocery Delivery Endpoints ────────────────────────
+  static const String foodGroceryDriverSummary = '/food-grocery/driver/summary';
+  static const String foodGroceryDriverOffers = '/food-grocery/driver/offers';
+  static const String foodGroceryDriverHistory = '/food-grocery/driver/history';
+  static const String driverPartnerAvailability = '/drivers/me/partner-availability';
+  static String foodGroceryDriverJobDetails(String id) => '/food-grocery/driver/jobs/$id';
+  static String foodGroceryDriverJobPickupStatus(String id) => '/food-grocery/driver/jobs/$id/pickup-status';
+  static String foodGroceryDriverAccept(String id) => '/food-grocery/driver/jobs/$id/accept';
+  static String foodGroceryDriverDecline(String id) => '/food-grocery/driver/jobs/$id/decline';
+  static String foodGroceryDriverVerifyPickup(String id) => '/food-grocery/driver/jobs/$id/verify-pickup-pin';
+  static String foodGroceryDriverStartDelivery(String id) => '/food-grocery/driver/jobs/$id/start-delivery';
+  static String foodGroceryDriverArriveCustomer(String id) => '/food-grocery/driver/jobs/$id/arrive-customer';
+  static String foodGroceryDriverVerifyHandover(String id) => '/food-grocery/driver/jobs/$id/verify-handover-pin';
+  static String foodGroceryDriverCollectCash(String id) => '/food-grocery/driver/jobs/$id/collect-cash';
+  static String foodGroceryDriverComplete(String id) => '/food-grocery/driver/jobs/$id/complete';
+  static String foodGroceryOrderMessages(String id) => '/food-grocery/orders/$id/messages';
 
   static String fullUrl(String path) {
     if (path.startsWith('http')) return path;

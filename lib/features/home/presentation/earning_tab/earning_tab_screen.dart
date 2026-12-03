@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../driver/data/models/daily_earnings.dart';
+import '../../../driver/presentation/providers/driver_provider.dart';
 import '../../../driver/presentation/providers/earnings_provider.dart';
 
 class EarningTabScreen extends ConsumerStatefulWidget {
@@ -460,12 +461,25 @@ class _EarningTabScreenState extends ConsumerState<EarningTabScreen> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        'Payments are calculated and sent directly to your bank account by your Supplier.',
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: isDark ? AppColors.textSecondary : AppColors.textSecondaryLight,
-                          height: 1.3,
-                        ),
+                      child: Builder(
+                        builder: (context) {
+                          final isIndividual = ref
+                                  .watch(driverProfileProvider)
+                                  .valueOrNull
+                                  ?.driverType ==
+                              'SELF_OWNED';
+                          return Text(
+                            isIndividual
+                                ? 'Payments (excluding VAT platform charges) are calculated and sent directly to your bank account by GOZOLT Admin.'
+                                : 'Payments are calculated and sent directly to your bank account by your Supplier.',
+                            style: AppTextStyles.labelSmall.copyWith(
+                              color: isDark
+                                  ? AppColors.textSecondary
+                                  : AppColors.textSecondaryLight,
+                              height: 1.3,
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ],

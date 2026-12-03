@@ -234,9 +234,15 @@ class DriverRepositoryImpl implements DriverRepository {
   }
 
   @override
-  Future<ApiResult<DriverRatingsResponse>> getRatings() async {
+  Future<ApiResult<DriverRatingsResponse>> getRatings({
+    int page = 1,
+    int limit = 30,
+  }) async {
     try {
-      final ratings = await _remoteDataSource.getRatings();
+      final ratings = await _remoteDataSource.getRatings(
+        page: page,
+        limit: limit,
+      );
       return ApiSuccess(ratings);
     } on ApiException catch (e) {
       return ApiFailure(e);

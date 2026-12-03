@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -13,6 +14,11 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _localNotificationsPlugin =
       FlutterLocalNotificationsPlugin();
   final Ref _ref;
+  final _onNotificationDataController =
+      StreamController<Map<String, dynamic>>.broadcast();
+
+  Stream<Map<String, dynamic>> get onNotificationData =>
+      _onNotificationDataController.stream;
 
   NotificationService(this._ref);
 
@@ -71,6 +77,9 @@ class NotificationService {
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
       debugPrint('Got a message whilst in the foreground!');
       debugPrint('Message data: ${message.data}');
+      if (message.data.isNotEmpty) {
+        _onNotificationDataController.add(message.data);
+      }
 
       if (message.notification != null) {
         debugPrint('Message also contained a notification: ${message.notification?.title}');
@@ -103,6 +112,9 @@ class NotificationService {
     // Handle background messages
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
       debugPrint('A new onMessageOpenedApp event was published!');
+      if (message.data.isNotEmpty) {
+        _onNotificationDataController.add(message.data);
+      }
       // Handle navigation here if message contains data
     });
 

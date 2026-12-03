@@ -287,9 +287,15 @@ class DriverRemoteDataSource {
     }
   }
 
-  Future<DriverRatingsResponse> getRatings() async {
+  Future<DriverRatingsResponse> getRatings({
+    int page = 1,
+    int limit = 30,
+  }) async {
     try {
-      final response = await _dio.get('${ApiConstants.driverMe}/ratings');
+      final response = await _dio.get(
+        '${ApiConstants.driverMe}/ratings',
+        queryParameters: {'page': page, 'limit': limit},
+      );
       return DriverRatingsResponse.fromJson(response.data as Map<String, dynamic>);
     } on DioException catch (e) {
       throw _mapException(e);
@@ -299,7 +305,17 @@ class DriverRemoteDataSource {
   ApiException _mapException(DioException e) {
     switch (e.response?.statusCode) {
       case 400:
-        return const BadRequestException();
+        final data = e.response?.data;
+        String? msg;
+        if (data is Map<String, dynamic>) {
+          final rawMsg = data['message'];
+          if (rawMsg is String && rawMsg.trim().isNotEmpty) {
+            msg = rawMsg.trim();
+          } else if (rawMsg is List && rawMsg.isNotEmpty) {
+            msg = rawMsg.map((item) => item.toString()).join(', ');
+          }
+        }
+        return BadRequestException(msg ?? 'Bad request');
       case 401:
         return const UnauthorizedException();
       default:

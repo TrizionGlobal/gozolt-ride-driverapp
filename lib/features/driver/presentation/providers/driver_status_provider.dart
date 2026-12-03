@@ -67,4 +67,17 @@ class DriverStatusNotifier extends StateNotifier<DriverStatus> {
   void setOnline() {
     state = DriverStatus.online;
   }
+
+  void syncOnlineFromServer({required bool isOnline, String? token}) {
+    if (state == DriverStatus.onRide) return;
+    if (isOnline) {
+      state = DriverStatus.online;
+      if (token != null && !_socketService.isConnected) {
+        _socketService.connect(token);
+      }
+    } else if (state == DriverStatus.online) {
+      state = DriverStatus.offline;
+      _socketService.disconnect();
+    }
+  }
 }

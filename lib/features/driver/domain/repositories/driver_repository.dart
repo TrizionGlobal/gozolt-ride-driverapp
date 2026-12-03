@@ -42,5 +42,8 @@ abstract class DriverRepository {
   Future<ApiResult<DriverEarningsBalance>> withdraw(double amount);
   Future<ApiResult<DriverEarningsBalance>> withdrawTips(double amount);
   Future<ApiResult<List<DriverPayoutLog>>> getWithdrawals();
-  Future<ApiResult<DriverRatingsResponse>> getRatings();
+  Future<ApiResult<DriverRatingsResponse>> getRatings({
+    int page = 1,
+    int limit = 30,
+  });
 }

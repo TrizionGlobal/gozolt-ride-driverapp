@@ -30,6 +30,13 @@ class SocketService {
   final _onPaymentChangedController = StreamController<Map<String, dynamic>>.broadcast();
   final _onTipAddedController = StreamController<Map<String, dynamic>>.broadcast();
 
+  // Food & Grocery stream controllers
+  final _onFoodGroceryRequestController = StreamController<Map<String, dynamic>>.broadcast();
+  final _onFoodGroceryRequestCancelledController = StreamController<Map<String, dynamic>>.broadcast();
+  final _onFoodGroceryOrderStatusController = StreamController<Map<String, dynamic>>.broadcast();
+  final _onFoodGroceryPickupStatusController = StreamController<Map<String, dynamic>>.broadcast();
+  final _onFoodGroceryChatController = StreamController<Map<String, dynamic>>.broadcast();
+
   Stream<Map<String, dynamic>> get onRideRequest => _onRideRequestController.stream;
   Stream<Map<String, dynamic>> get onRideStatusChanged =>
       _onRideStatusChangedController.stream;
@@ -42,6 +49,19 @@ class SocketService {
   Stream<Map<String, dynamic>> get onPaymentChanged =>
       _onPaymentChangedController.stream;
   Stream<Map<String, dynamic>> get onTipAdded => _onTipAddedController.stream;
+
+  // Food & Grocery stream getters
+  Stream<Map<String, dynamic>> get onFoodGroceryRequest => _onFoodGroceryRequestController.stream;
+  Stream<Map<String, dynamic>> get onFoodGroceryRequestCancelled =>
+      _onFoodGroceryRequestCancelledController.stream;
+  Stream<Map<String, dynamic>> get onFoodGroceryOrderStatus => _onFoodGroceryOrderStatusController.stream;
+  Stream<Map<String, dynamic>> get onFoodGroceryPickupStatus => _onFoodGroceryPickupStatusController.stream;
+  Stream<Map<String, dynamic>> get onFoodGroceryChatMessage => _onFoodGroceryChatController.stream;
+
+  bool _isFoodGroceryOnline = false;
+  void setFoodGroceryOnline(bool value) {
+    _isFoodGroceryOnline = value;
+  }
 
   bool get isConnected => _socket?.connected ?? false;
 
@@ -152,6 +172,52 @@ class SocketService {
       }
     });
 
+    // ── Food & Grocery Socket Listeners ──────────────────────────
+    _socket!.on('food_grocery:request:new', (data) {
+      _log('[DriverSocket] Food/Grocery delivery offer received');
+      if (data is Map<String, dynamic>) {
+        _onFoodGroceryRequestController.add(data);
+      } else if (data is Map) {
+        _onFoodGroceryRequestController.add(Map<String, dynamic>.from(data));
+      }
+    });
+
+    _socket!.on('food_grocery:request:cancelled', (data) {
+      _log('[DriverSocket] Food/Grocery delivery cancelled: $data');
+      if (data is Map<String, dynamic>) {
+        _onFoodGroceryRequestCancelledController.add(data);
+      } else if (data is Map) {
+        _onFoodGroceryRequestCancelledController.add(Map<String, dynamic>.from(data));
+      }
+    });
+
+    _socket!.on('food_grocery:order:status', (data) {
+      _log('[DriverSocket] Food/Grocery order status changed: $data');
+      if (data is Map<String, dynamic>) {
+        _onFoodGroceryOrderStatusController.add(data);
+      } else if (data is Map) {
+        _onFoodGroceryOrderStatusController.add(Map<String, dynamic>.from(data));
+      }
+    });
+
+    _socket!.on('food_grocery:pickup_status:changed', (data) {
+      _log('[DriverSocket] Food/Grocery pickup status changed: $data');
+      if (data is Map<String, dynamic>) {
+        _onFoodGroceryPickupStatusController.add(data);
+      } else if (data is Map) {
+        _onFoodGroceryPickupStatusController.add(Map<String, dynamic>.from(data));
+      }
+    });
+
+    _socket!.on('food_grocery:chat:message', (data) {
+      _log('[DriverSocket] Food/Grocery chat message received: $data');
+      if (data is Map<String, dynamic>) {
+        _onFoodGroceryChatController.add(data);
+      } else if (data is Map) {
+        _onFoodGroceryChatController.add(Map<String, dynamic>.from(data));
+      }
+    });
+
     _socket!.onDisconnect((reason) {
       _log('[DriverSocket] Disconnected: $reason');
     });
@@ -191,6 +257,29 @@ class SocketService {
       'heading': heading,
       'speed': speed,
     });
+    if (_isFoodGroceryOnline) {
+      _socket?.emit('food_grocery:location', {
+        'lat': lat,
+        'lng': lng,
+        'heading': heading,
+        'speed': speed,
+      });
+    }
+  }
+
+  void joinFoodGroceryOrder(String orderId) {
+    _socket?.emit('food_grocery:join', {'orderId': orderId});
+  }
+
+  void leaveFoodGroceryOrder(String orderId) {
+    _socket?.emit('food_grocery:leave', {'orderId': orderId});
+  }
+
+  void sendFoodGroceryChatMessage(String orderId, String message) {
+    _socket?.emit('food_grocery:chat:message', {
+      'orderId': orderId,
+      'message': message,
+    });
   }
 
   void joinRide(String rideId) {
@@ -226,5 +315,10 @@ class SocketService {
     _onDestinationChangeController.close();
     _onPaymentChangedController.close();
     _onTipAddedController.close();
+    _onFoodGroceryRequestController.close();
+    _onFoodGroceryRequestCancelledController.close();
+    _onFoodGroceryOrderStatusController.close();
+    _onFoodGroceryPickupStatusController.close();
+    _onFoodGroceryChatController.close();
   }
 }

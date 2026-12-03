@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
@@ -34,7 +35,9 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
     _payoutSwiftCodeController = TextEditingController(text: profile?.payoutSwiftCode);
 
     // If details are completely empty and editing is allowed, start in edit mode
-    if ((profile?.payoutAccountNumber ?? '').isEmpty && (profile?.editBankDetails == true)) {
+    final canEdit = profile != null &&
+        (!profile.isFleetDriver || profile.editBankDetails);
+    if ((profile?.payoutAccountNumber ?? '').isEmpty && canEdit) {
       _isEditing = true;
     }
   }
@@ -48,16 +51,34 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
     super.dispose();
   }
 
+  String _capitalizeWords(String value) {
+    final cleaned = value.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (cleaned.isEmpty) return '';
+    return cleaned
+        .split(' ')
+        .map((w) => w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+  }
+
   Future<void> _savePayoutDetails() async {
-    final holder = _payoutAccountHolderController.text.trim();
-    final iban = _payoutAccountNumberController.text.trim();
-    final bankName = _payoutBankNameController.text.trim();
-    final swift = _payoutSwiftCodeController.text.trim();
+    final holder = _capitalizeWords(_payoutAccountHolderController.text);
+    final iban = _payoutAccountNumberController.text
+        .replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')
+        .toUpperCase();
+    final bankName = _capitalizeWords(_payoutBankNameController.text);
+    final swift = _payoutSwiftCodeController.text
+        .replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')
+        .toUpperCase();
 
     if (holder.isEmpty || iban.isEmpty || bankName.isEmpty) {
       _showSnackBar('Please fill in Account Holder, IBAN, and Bank Name', isError: true);
       return;
     }
+
+    _payoutAccountHolderController.text = holder;
+    _payoutAccountNumberController.text = iban;
+    _payoutBankNameController.text = bankName;
+    _payoutSwiftCodeController.text = swift;
 
     setState(() => _isSaving = true);
     
@@ -91,7 +112,13 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
     );
   }
 
-  Widget _buildTextField(String label, TextEditingController controller, {String? hint}) {
+  Widget _buildTextField(
+    String label,
+    TextEditingController controller, {
+    String? hint,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+    List<TextInputFormatter>? inputFormatters,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final fillColor = isDark ? Colors.white.withOpacity(0.05) : Theme.of(context).cardColor;
     final borderColor = Theme.of(context).dividerColor.withOpacity(0.1);
@@ -109,6 +136,8 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
         const SizedBox(height: 6),
         TextField(
           controller: controller,
+          textCapitalization: textCapitalization,
+          inputFormatters: inputFormatters,
           style: AppTextStyles.bodyMedium.copyWith(fontSize: 14),
           decoration: InputDecoration(
             hintText: hint,
@@ -165,7 +194,8 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(driverProfileProvider).valueOrNull;
-    final canEdit = profile?.editBankDetails ?? false;
+    final canEdit = profile != null &&
+        (!profile.isFleetDriver || profile.editBankDetails);
 
     return Scaffold(
       appBar: AppBar(
@@ -236,13 +266,40 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
             ),
             
             if (_isEditing) ...[
-              _buildTextField('Account Holder Name', _payoutAccountHolderController),
+              _buildTextField(
+                'Account Holder Name',
+                _payoutAccountHolderController,
+                textCapitalization: TextCapitalization.words,
+                inputFormatters: [_CapitalizeWordsFormatter()],
+              ),
               const SizedBox(height: 16),
-              _buildTextField('IBAN', _payoutAccountNumberController),
+              _buildTextField(
+                'IBAN',
+                _payoutAccountNumberController,
+                textCapitalization: TextCapitalization.characters,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
+                  _UpperCaseTextFormatter(),
+                ],
+              ),
               const SizedBox(height: 16),
-              _buildTextField('Bank Name', _payoutBankNameController),
+              _buildTextField(
+                'Bank Name',
+                _payoutBankNameController,
+                textCapitalization: TextCapitalization.words,
+                inputFormatters: [_CapitalizeWordsFormatter()],
+              ),
               const SizedBox(height: 16),
-              _buildTextField('BIC/SWIFT Code (Optional)', _payoutSwiftCodeController, hint: 'Optional depending on bank'),
+              _buildTextField(
+                'BIC/SWIFT Code (Optional)',
+                _payoutSwiftCodeController,
+                hint: 'Optional depending on bank',
+                textCapitalization: TextCapitalization.characters,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
+                  _UpperCaseTextFormatter(),
+                ],
+              ),
               const SizedBox(height: 32),
               
               SizedBox(
@@ -326,5 +383,41 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
         ),
       ),
     );
+  }
+}
+
+class _UpperCaseTextFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    return newValue.copyWith(text: newValue.text.toUpperCase());
+  }
+}
+
+class _CapitalizeWordsFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final text = newValue.text;
+    if (text.isEmpty) return newValue;
+    final buffer = StringBuffer();
+    bool capitalizeNext = true;
+    for (int i = 0; i < text.length; i++) {
+      final ch = text[i];
+      if (ch == ' ') {
+        buffer.write(ch);
+        capitalizeNext = true;
+      } else if (capitalizeNext) {
+        buffer.write(ch.toUpperCase());
+        capitalizeNext = false;
+      } else {
+        buffer.write(ch);
+      }
+    }
+    return newValue.copyWith(text: buffer.toString());
   }
 }

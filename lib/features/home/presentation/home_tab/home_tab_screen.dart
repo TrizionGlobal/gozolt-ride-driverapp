@@ -8,6 +8,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/custom_marker_painter.dart';
 import '../../../driver/presentation/providers/location_provider.dart';
+import '../../../driver/presentation/providers/driver_provider.dart';
 import '../../../driver/presentation/providers/driver_status_provider.dart';
 import '../../../ride/data/models/ride_status.dart';
 import '../../../ride/presentation/providers/ride_session_provider.dart';
@@ -128,6 +129,10 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen>
       _toPickupRoute = null;
       _toDropoffRoute = null;
       // Trigger rebuild to refresh markers and polylines
+      if (ref.read(currentPositionProvider).hasError) {
+        ref.invalidate(locationPermissionProvider);
+        ref.invalidate(currentPositionProvider);
+      }
       setState(() {});
     }
   }
@@ -674,20 +679,60 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen>
                   child: CircularProgressIndicator(),
                 ),
               ),
-              error: (err, stack) => GoogleMap(
-                onMapCreated: _onMapCreated,
-                initialCameraPosition: CameraPosition(
-                  target: _defaultLocation,
-                  zoom: 10.5,
+              error: (err, stack) => Container(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 48,
+                        color: AppColors.primaryGold,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Enable Location Access',
+                        style: AppTextStyles.titleMedium.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Allow location access so we can fetch your current position and show nearby rides.',
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () async {
+                          final serviceEnabled =
+                              await Geolocator.isLocationServiceEnabled();
+                          if (!serviceEnabled) {
+                            await Geolocator.openLocationSettings();
+                          } else {
+                            final perm = await Geolocator.checkPermission();
+                            if (perm == LocationPermission.deniedForever) {
+                              await Geolocator.openAppSettings();
+                            } else {
+                              await Geolocator.requestPermission();
+                            }
+                          }
+                          ref.invalidate(locationPermissionProvider);
+                          ref.invalidate(currentPositionProvider);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryGold,
+                          foregroundColor: const Color(0xFF04213C),
+                        ),
+                        child: const Text('Enable Location'),
+                      ),
+                    ],
+                  ),
                 ),
-                style: Theme.of(context).brightness == Brightness.dark ? _darkMapStyle : null,
-                myLocationEnabled: false,
-                myLocationButtonEnabled: false,
-                zoomControlsEnabled: false,
-                compassEnabled: false,
-                mapToolbarEnabled: false,
-                markers: _buildMarkers(),
-                polylines: _buildPolylines(),
               ),
             ),
           ),
@@ -713,6 +758,45 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen>
                   MapOverlayButtons(
                     onMyLocationTap: _goToCurrentLocation,
                   ),
+                  if (driverStatus.isOffline &&
+                      (ref.watch(driverProfileProvider).valueOrNull?.isSelfiePending ??
+                          false)) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF141821).withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.primaryGold.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.hourglass_top_rounded,
+                            color: AppColors.primaryGold,
+                            size: 20,
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Selfie Verification Pending — You will automatically go online once approved by admin.',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   const GoOnlineButton(),
                 ],

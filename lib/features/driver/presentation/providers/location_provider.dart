@@ -2,15 +2,19 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
-import '../../../../core/constants/app_constants.dart';
 import '../../../../core/network/socket_service.dart';
 import 'driver_provider.dart';
 import 'driver_status_provider.dart';
+import '../../../partner_services/presentation/providers/partner_availability_provider.dart';
 
 // Location uses real GPS
 
 final locationPermissionProvider = FutureProvider<LocationPermission>((ref) async {
-  return await Geolocator.checkPermission();
+  var permission = await Geolocator.checkPermission();
+  if (permission == LocationPermission.denied) {
+    permission = await Geolocator.requestPermission();
+  }
+  return permission;
 });
 
 final currentPositionProvider = FutureProvider<Position>((ref) async {
@@ -54,12 +58,16 @@ final locationUpdateProvider = Provider<LocationUpdateService>((ref) {
   final repository = ref.watch(driverRepositoryProvider);
   final socketService = ref.watch(socketServiceProvider);
   final driverStatus = ref.watch(driverStatusProvider);
+  final partnerAvailability = ref.watch(partnerAvailabilityProvider);
   
   final service = LocationUpdateService(repository, socketService, (pos) {
     ref.read(driverPositionProvider.notifier).state = pos;
   });
 
-  if (driverStatus.isOnline || driverStatus.isOnRide) {
+  final hasFoodGroceryActive =
+      partnerAvailability.onlineServices.isNotEmpty || partnerAvailability.isBusy;
+
+  if (driverStatus.isOnline || driverStatus.isOnRide || hasFoodGroceryActive) {
     service.startTracking();
   } else {
     service.stopTracking();
@@ -102,10 +110,6 @@ class LocationUpdateService {
           accuracy: LocationAccuracy.high,
         ),
       );
-      if (position.isMocked) {
-        debugPrint('Fake location detected during tracking. Skipping backend update.');
-        return;
-      }
 
       double currentHeading = position.heading;
 
