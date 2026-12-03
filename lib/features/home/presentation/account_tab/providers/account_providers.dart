@@ -3,6 +3,7 @@ import '../../../../../core/network/api_result.dart';
 import '../../../../driver/data/models/driver_earnings_balance.dart';
 import '../../../../driver/data/models/driver_ratings_response.dart';
 import '../../../../driver/data/models/driver_payout_log.dart';
+import '../../../../driver/domain/repositories/driver_repository.dart';
 import '../../../../driver/presentation/providers/driver_provider.dart';
 
 class DriverWalletNotifier extends AutoDisposeAsyncNotifier<DriverEarningsBalance> {
@@ -72,13 +73,55 @@ final walletBalanceProvider = AsyncNotifierProvider.autoDispose<DriverWalletNoti
   return DriverWalletNotifier();
 });
 
-final driverRatingsProvider = FutureProvider.autoDispose<DriverRatingsResponse>((ref) async {
-  final repository = ref.watch(driverRepositoryProvider);
-  final result = await repository.getRatings();
-  switch (result) {
-    case ApiSuccess(:final data):
-      return data;
-    case ApiFailure(:final exception):
-      throw exception;
+class DriverRatingsNotifier
+    extends StateNotifier<AsyncValue<DriverRatingsResponse>> {
+  static const int pageLimit = 30;
+  final DriverRepository _repository;
+
+  DriverRatingsNotifier(this._repository) : super(const AsyncValue.loading()) {
+    refresh();
   }
+
+  Future<void> refresh() async {
+    final result = await _repository.getRatings(page: 1, limit: pageLimit);
+    if (!mounted) return;
+    switch (result) {
+      case ApiSuccess(:final data):
+        state = AsyncValue.data(data);
+      case ApiFailure(:final exception):
+        state = AsyncValue.error(exception, StackTrace.current);
+    }
+  }
+
+  Future<void> loadMore() async {
+    final current = state.valueOrNull;
+    if (current == null || !current.hasMore || current.isLoadingMore) {
+      return;
+    }
+
+    state = AsyncValue.data(current.copyWith(isLoadingMore: true));
+    final nextPage = current.page + 1;
+    final result = await _repository.getRatings(
+      page: nextPage,
+      limit: pageLimit,
+    );
+    if (!mounted) return;
+    switch (result) {
+      case ApiSuccess(:final data):
+        state = AsyncValue.data(
+          data.copyWith(
+            reviews: [...current.reviews, ...data.reviews],
+            isLoadingMore: false,
+          ),
+        );
+      case ApiFailure():
+        state = AsyncValue.data(current.copyWith(isLoadingMore: false));
+    }
+  }
+}
+
+final driverRatingsProvider = StateNotifierProvider.autoDispose<
+    DriverRatingsNotifier, AsyncValue<DriverRatingsResponse>>((ref) {
+  final repository = ref.watch(driverRepositoryProvider);
+  return DriverRatingsNotifier(repository);
 });

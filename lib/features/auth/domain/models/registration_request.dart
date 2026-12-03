@@ -2,6 +2,8 @@ import 'dart:convert';
 
 class RegistrationRequest {
   final String fullName;
+  final String firstName;
+  final String lastName;
   final String phoneNumber;
   final String email;
   final String driverType; // 'FLEET' or 'SELF_OWNED'
@@ -69,6 +71,8 @@ class RegistrationRequest {
 
   RegistrationRequest({
     required this.fullName,
+    this.firstName = '',
+    this.lastName = '',
     required this.phoneNumber,
     required this.email,
     required this.driverType,
@@ -135,6 +139,8 @@ class RegistrationRequest {
   Map<String, dynamic> toJson() {
     return {
       'fullName': fullName,
+      if (firstName.trim().isNotEmpty) 'firstName': firstName.trim(),
+      if (lastName.trim().isNotEmpty) 'lastName': lastName.trim(),
       'phoneNumber': phoneNumber,
       'email': email,
       'driverType': driverType,
@@ -212,6 +218,8 @@ class RegistrationRequest {
 
   RegistrationRequest copyWith({
     String? fullName,
+    String? firstName,
+    String? lastName,
     String? phoneNumber,
     String? email,
     String? driverType,
@@ -267,6 +275,8 @@ class RegistrationRequest {
   }) {
     return RegistrationRequest(
       fullName: fullName ?? this.fullName,
+      firstName: firstName ?? this.firstName,
+      lastName: lastName ?? this.lastName,
       phoneNumber: phoneNumber ?? this.phoneNumber,
       email: email ?? this.email,
       driverType: driverType ?? this.driverType,

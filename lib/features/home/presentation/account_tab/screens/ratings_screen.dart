@@ -5,13 +5,45 @@ import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../providers/account_providers.dart';
 import '../../../../driver/data/models/driver_ratings_response.dart';
+import '../../../../driver/presentation/providers/driver_provider.dart';
 
-class RatingsScreen extends ConsumerWidget {
+class RatingsScreen extends ConsumerStatefulWidget {
   const RatingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RatingsScreen> createState() => _RatingsScreenState();
+}
+
+class _RatingsScreenState extends ConsumerState<RatingsScreen> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 200) {
+      ref.read(driverRatingsProvider.notifier).loadMore();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final ratingsAsync = ref.watch(driverRatingsProvider);
+    final isFoodGroceryOnly =
+        ref.watch(driverProfileProvider).valueOrNull?.isFoodGroceryOnly ??
+            false;
     final double statusBarHeight = MediaQuery.of(context).padding.top;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -65,27 +97,45 @@ class RatingsScreen extends ConsumerWidget {
               loading: () => const Center(
                 child: CircularProgressIndicator(color: AppColors.primaryGold),
               ),
-              error: (err, stack) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.error_outline_rounded, color: AppColors.error, size: 48),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Error loading reviews: $err',
-                        style: const TextStyle(color: AppColors.error),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
+              error: (err, stack) => RefreshIndicator(
+                color: AppColors.primaryGold,
+                onRefresh: () =>
+                    ref.read(driverRatingsProvider.notifier).refresh(),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
                   ),
+                  padding: const EdgeInsets.all(24),
+                  children: [
+                    SizedBox(
+                      height: MediaQuery.of(context).size.height * 0.5,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.error_outline_rounded, color: AppColors.error, size: 48),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Error loading reviews: $err',
+                            style: const TextStyle(color: AppColors.error),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
               data: (data) {
-                return CustomScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  slivers: [
+                return RefreshIndicator(
+                  color: AppColors.primaryGold,
+                  onRefresh: () =>
+                      ref.read(driverRatingsProvider.notifier).refresh(),
+                  child: CustomScrollView(
+                    controller: _scrollController,
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
+                    slivers: [
                     // Summary Header Card
                     SliverToBoxAdapter(
                       child: _buildSummaryCard(context, data.averageRating, data.totalReviews, data.reviews),
@@ -98,7 +148,9 @@ class RatingsScreen extends ConsumerWidget {
                         child: Row(
                           children: [
                             Text(
-                              'Passenger Feedback',
+                              isFoodGroceryOnly
+                                  ? 'Customer Feedback'
+                                  : 'Passenger Feedback',
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
@@ -146,17 +198,30 @@ class RatingsScreen extends ConsumerWidget {
                         sliver: SliverList(
                           delegate: SliverChildBuilderDelegate(
                             (context, index) {
+                              if (index >= data.reviews.length) {
+                                return const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 16),
+                                  child: Center(
+                                    child: CircularProgressIndicator(
+                                      color: AppColors.primaryGold,
+                                      strokeWidth: 2.5,
+                                    ),
+                                  ),
+                                );
+                              }
                               final r = data.reviews[index];
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 16),
                                 child: _buildReviewCard(context, r),
                               );
                             },
-                            childCount: data.reviews.length,
+                            childCount: data.reviews.length +
+                                (data.isLoadingMore ? 1 : 0),
                           ),
                         ),
                       ),
                   ],
+                ),
                 );
               },
             ),

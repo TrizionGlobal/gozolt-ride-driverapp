@@ -11,12 +11,18 @@ class DeliveryHistoryState {
     required this.serviceType,
     this.records = const <DeliveryHistoryRecord>[],
     this.isLoading = false,
+    this.isLoadingMore = false,
+    this.page = 1,
+    this.hasMore = true,
     this.errorMessage,
   });
 
   final PartnerServiceType serviceType;
   final List<DeliveryHistoryRecord> records;
   final bool isLoading;
+  final bool isLoadingMore;
+  final int page;
+  final bool hasMore;
   final String? errorMessage;
 
   int get completedDeliveries {
@@ -44,6 +50,9 @@ class DeliveryHistoryState {
   DeliveryHistoryState copyWith({
     List<DeliveryHistoryRecord>? records,
     bool? isLoading,
+    bool? isLoadingMore,
+    int? page,
+    bool? hasMore,
     String? errorMessage,
     bool clearError = false,
   }) {
@@ -51,6 +60,9 @@ class DeliveryHistoryState {
       serviceType: serviceType,
       records: records ?? this.records,
       isLoading: isLoading ?? this.isLoading,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      page: page ?? this.page,
+      hasMore: hasMore ?? this.hasMore,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
     );
   }
@@ -70,48 +82,95 @@ class DeliveryHistoryNotifier extends StateNotifier<DeliveryHistoryState> {
     loadHistory();
   }
 
+  static const int pageLimit = 30;
+
+  List<DeliveryHistoryRecord> _parseRawHistory(
+    List<Map<String, dynamic>> rawList,
+  ) {
+    return rawList.map((item) {
+      final serviceTypeStr =
+          item['serviceType']?.toString().toUpperCase() ?? '';
+      final isFood = serviceTypeStr.contains('FOOD');
+      final paymentStr =
+          item['paymentMethod']?.toString().toUpperCase() ?? '';
+      return DeliveryHistoryRecord(
+        deliveryId: item['deliveryId']?.toString() ??
+            item['id']?.toString() ??
+            '',
+        orderId: item['formattedBookingId']?.toString() ??
+            item['orderReference']?.toString() ??
+            item['orderId']?.toString() ??
+            '',
+        serviceType: isFood
+            ? PartnerServiceType.foodDelivery
+            : PartnerServiceType.groceryDelivery,
+        businessName: item['businessName']?.toString() ??
+            item['business']?['name']?.toString() ??
+            'Gozolt Partner',
+        customerName: item['customerName']?.toString() ??
+            item['customer']?['name']?.toString() ??
+            'Customer',
+        paymentMethod: paymentStr == 'CASH'
+            ? DeliveryPaymentMethod.cash
+            : DeliveryPaymentMethod.card,
+        deliveryEarning:
+            (item['deliveryEarning'] as num?)?.toDouble() ??
+                (item['driverEarnings'] as num?)?.toDouble() ??
+                5.0,
+        cashCollected:
+            (item['cashCollected'] as num?)?.toDouble() ?? 0.0,
+        completedAt: item['completedAt'] != null
+            ? DateTime.tryParse(item['completedAt'].toString()) ??
+                DateTime.now()
+            : DateTime.now(),
+      );
+    }).toList();
+  }
+
   Future<void> loadHistory() async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final ds = _ref.read(foodGroceryDriverDatasourceProvider);
-      final rawList = await ds.getDeliveryHistory();
-      final parsed = rawList.map((item) {
-        final serviceTypeStr =
-            item['serviceType']?.toString().toUpperCase() ?? '';
-        final isFood = serviceTypeStr.contains('FOOD');
-        final paymentStr =
-            item['paymentMethod']?.toString().toUpperCase() ?? '';
-        return DeliveryHistoryRecord(
-          deliveryId: item['id']?.toString() ?? '',
-          orderId: item['formattedBookingId']?.toString() ??
-              item['orderReference']?.toString() ??
-              item['orderId']?.toString() ??
-              '',
-          serviceType: isFood
-              ? PartnerServiceType.foodDelivery
-              : PartnerServiceType.groceryDelivery,
-          businessName: item['businessName']?.toString() ??
-              item['business']?['name']?.toString() ??
-              'Gozolt Partner',
-          customerName: item['customerName']?.toString() ??
-              item['customer']?['name']?.toString() ??
-              'Customer',
-          paymentMethod: paymentStr == 'CASH'
-              ? DeliveryPaymentMethod.cash
-              : DeliveryPaymentMethod.card,
-          deliveryEarning:
-              (item['driverEarnings'] as num?)?.toDouble() ?? 5.0,
-          cashCollected:
-              (item['cashCollected'] as num?)?.toDouble() ?? 0.0,
-          completedAt: item['completedAt'] != null
-              ? DateTime.tryParse(item['completedAt'].toString()) ??
-                  DateTime.now()
-              : DateTime.now(),
-        );
-      }).toList();
-      replaceRecords(parsed);
+      final rawList = await ds.getDeliveryHistory(page: 1, limit: pageLimit);
+      final parsed = _parseRawHistory(rawList);
+      state = state.copyWith(
+        records: List<DeliveryHistoryRecord>.unmodifiable(parsed),
+        isLoading: false,
+        page: 1,
+        hasMore: parsed.length >= pageLimit,
+        clearError: true,
+      );
     } catch (_) {
       state = state.copyWith(isLoading: false);
+    }
+  }
+
+  Future<void> loadMore() async {
+    if (state.isLoading || state.isLoadingMore || !state.hasMore) {
+      return;
+    }
+    state = state.copyWith(isLoadingMore: true);
+    try {
+      final nextPage = state.page + 1;
+      final ds = _ref.read(foodGroceryDriverDatasourceProvider);
+      final rawList = await ds.getDeliveryHistory(
+        page: nextPage,
+        limit: pageLimit,
+      );
+      final parsed = _parseRawHistory(rawList);
+      final existingIds = state.records.map((r) => r.deliveryId).toSet();
+      final merged = [
+        ...state.records,
+        ...parsed.where((r) => !existingIds.contains(r.deliveryId)),
+      ];
+      state = state.copyWith(
+        records: List<DeliveryHistoryRecord>.unmodifiable(merged),
+        isLoadingMore: false,
+        page: nextPage,
+        hasMore: parsed.length >= pageLimit,
+      );
+    } catch (_) {
+      state = state.copyWith(isLoadingMore: false);
     }
   }
 

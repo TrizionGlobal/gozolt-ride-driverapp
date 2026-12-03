@@ -16,6 +16,7 @@ import '../../features/auth/presentation/forgot_password/reset_success_screen.da
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/auth/domain/models/auth_state.dart';
 import '../../features/home/presentation/home_shell.dart';
+import '../../features/home/presentation/widgets/bottom_nav_bar.dart';
 import '../../features/home/presentation/notifications/notification_screen.dart';
 import '../theme/app_colors.dart';
 import '../providers/storage_provider.dart';
@@ -42,10 +43,163 @@ import '../../features/food_grocery_delivery/presentation/screens/cash_collectio
 import '../../features/food_grocery_delivery/presentation/providers/cash_collection_provider.dart';
 import '../../features/food_grocery_delivery/presentation/screens/delivery_completed_screen.dart';
 import '../../features/food_grocery_delivery/presentation/providers/delivery_history_provider.dart';
-import '../../features/food_grocery_delivery/presentation/screens/delivery_history_earnings_screen.dart';
+import '../../features/food_grocery_delivery/presentation/screens/delivery_earnings_screen.dart';
+import '../../features/food_grocery_delivery/presentation/screens/delivery_history_screen.dart';
 import '../../features/food_grocery_delivery/presentation/screens/delivery_cash_activity_screen.dart';
-import '../../features/food_grocery_delivery/presentation/screens/food_grocery_partner_account_screen.dart';
+import '../../features/home/presentation/account_tab/account_tab_screen.dart';
 import '../../features/partner_services/presentation/providers/partner_availability_provider.dart';
+
+CustomTransitionPage<void> _deliveryTabPage(
+  GoRouterState state,
+  Widget child,
+) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 160),
+    reverseTransitionDuration: const Duration(milliseconds: 120),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      return FadeTransition(
+        opacity: CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOut,
+        ),
+        child: child,
+      );
+    },
+  );
+}
+
+ShellRoute _buildDeliveryShellRoute({
+  required Ref ref,
+  required PartnerServiceType serviceType,
+  required String homeRoute,
+  required String earningsRoute,
+  required String historyRoute,
+  required String accountRoute,
+  required String requestRoute,
+  required String homeName,
+  required String earningsName,
+  required String historyName,
+  required String accountName,
+  required String Function(PartnerServiceType, DeliveryJobStage?)
+      routeForStage,
+}) {
+  void navigateByIndex(BuildContext context, int index) {
+    switch (index) {
+      case 0:
+        context.go(homeRoute);
+      case 1:
+        context.go(earningsRoute);
+      case 2:
+        context.go(historyRoute);
+      case 3:
+        context.go(accountRoute);
+      default:
+        return;
+    }
+  }
+
+  return ShellRoute(
+    builder: (context, state, child) {
+      final loc = state.uri.path;
+      int currentIndex = 0;
+      if (loc == earningsRoute) {
+        currentIndex = 1;
+      } else if (loc == historyRoute) {
+        currentIndex = 2;
+      } else if (loc == accountRoute) {
+        currentIndex = 3;
+      }
+
+      return Scaffold(
+        body: child,
+        bottomNavigationBar: AppBottomNavBar(
+          currentIndex: currentIndex,
+          onTap: (index) {
+            if (index == currentIndex) return;
+            navigateByIndex(context, index);
+          },
+        ),
+      );
+    },
+    routes: [
+      GoRoute(
+        path: homeRoute,
+        name: homeName,
+        pageBuilder: (context, state) {
+          return _deliveryTabPage(
+            state,
+            FoodGroceryDeliveryHomeScreen(
+              serviceType: serviceType,
+              showBottomNav: false,
+              onChangeService: () => context.go(RouteNames.partnerServices),
+              onContinueDelivery: () {
+                final stage = ref
+                        .read(
+                          foodGroceryDeliverySessionProvider(serviceType),
+                        )
+                        .activeJob
+                        ?.stage ??
+                    ref
+                        .read(
+                          foodGroceryDeliveryHomeProvider(serviceType),
+                        )
+                        .activeDelivery
+                        ?.stage;
+                context.go(routeForStage(serviceType, stage));
+              },
+              onSimulateIncomingRequest: () => context.push(requestRoute),
+              onNavigationSelected: (index) => navigateByIndex(context, index),
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: earningsRoute,
+        name: earningsName,
+        pageBuilder: (context, state) {
+          return _deliveryTabPage(
+            state,
+            DeliveryEarningsScreen(
+              serviceType: serviceType,
+              showBottomNav: false,
+              onNavigationSelected: (index) => navigateByIndex(context, index),
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: historyRoute,
+        name: historyName,
+        pageBuilder: (context, state) {
+          return _deliveryTabPage(
+            state,
+            DeliveryHistoryScreen(
+              serviceType: serviceType,
+              showBottomNav: false,
+              onNavigationSelected: (index) => navigateByIndex(context, index),
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: accountRoute,
+        name: accountName,
+        pageBuilder: (context, state) {
+          return _deliveryTabPage(
+            state,
+            AccountTabScreen(
+              isFoodGrocery: true,
+              onDeliveries: () => context.go(historyRoute),
+              onEarnings: () => context.go(earningsRoute),
+            ),
+          );
+        },
+      ),
+    ],
+  );
+}
 
 final routerProvider = Provider<GoRouter>((ref) {
   final startupNotifier = ref.watch(startupProvider);
@@ -143,65 +297,19 @@ final routerProvider = Provider<GoRouter>((ref) {
 
 //------------------------- FOOD_GROCERY_MODULE-----------------------------------------
 
-      GoRoute(
-        path: RouteNames.foodDeliveryHome,
-        name: 'foodDeliveryHome',
-        builder: (context, state) {
-          return FoodGroceryDeliveryHomeScreen(
-            serviceType: PartnerServiceType.foodDelivery,
-            onChangeService: () {
-              context.go(RouteNames.partnerServices);
-            },
-            onContinueDelivery: () {
-              final stage = ref
-                      .read(
-                        foodGroceryDeliverySessionProvider(
-                          PartnerServiceType.foodDelivery,
-                        ),
-                      )
-                      .activeJob
-                      ?.stage ??
-                  ref
-                      .read(
-                        foodGroceryDeliveryHomeProvider(
-                          PartnerServiceType.foodDelivery,
-                        ),
-                      )
-                      .activeDelivery
-                      ?.stage;
-              context.go(
-                _routeForDeliveryStage(
-                  PartnerServiceType.foodDelivery,
-                  stage,
-                ),
-              );
-            },
-            onSimulateIncomingRequest: () {
-              context.push(RouteNames.foodDeliveryRequest);
-            },
-            onNavigationSelected: (index) {
-              switch (index) {
-                case 1:
-                  context.go(
-                    RouteNames.foodDeliveryEarnings,
-                  );
-
-                case 2:
-                  context.go(
-                    RouteNames.foodDeliveryHistory,
-                  );
-
-                case 3:
-                  context.go(
-                    RouteNames.foodDeliveryAccount,
-                  );
-
-                default:
-                  return;
-              }
-            },
-          );
-        },
+      _buildDeliveryShellRoute(
+        ref: ref,
+        serviceType: PartnerServiceType.foodDelivery,
+        homeRoute: RouteNames.foodDeliveryHome,
+        earningsRoute: RouteNames.foodDeliveryEarnings,
+        historyRoute: RouteNames.foodDeliveryHistory,
+        accountRoute: RouteNames.foodDeliveryAccount,
+        requestRoute: RouteNames.foodDeliveryRequest,
+        homeName: 'foodDeliveryHome',
+        earningsName: 'foodDeliveryEarnings',
+        historyName: 'foodDeliveryHistory',
+        accountName: 'foodDeliveryAccount',
+        routeForStage: _routeForDeliveryStage,
       ),
 
       GoRoute(
@@ -240,65 +348,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
 
-      GoRoute(
-        path: RouteNames.groceryDeliveryHome,
-        name: 'groceryDeliveryHome',
-        builder: (context, state) {
-          return FoodGroceryDeliveryHomeScreen(
-            serviceType: PartnerServiceType.groceryDelivery,
-            onChangeService: () {
-              context.go(RouteNames.partnerServices);
-            },
-            onContinueDelivery: () {
-              final stage = ref
-                      .read(
-                        foodGroceryDeliverySessionProvider(
-                          PartnerServiceType.groceryDelivery,
-                        ),
-                      )
-                      .activeJob
-                      ?.stage ??
-                  ref
-                      .read(
-                        foodGroceryDeliveryHomeProvider(
-                          PartnerServiceType.groceryDelivery,
-                        ),
-                      )
-                      .activeDelivery
-                      ?.stage;
-              context.go(
-                _routeForDeliveryStage(
-                  PartnerServiceType.groceryDelivery,
-                  stage,
-                ),
-              );
-            },
-            onSimulateIncomingRequest: () {
-              context.push(RouteNames.groceryDeliveryRequest);
-            },
-            onNavigationSelected: (index) {
-              switch (index) {
-                case 1:
-                  context.go(
-                    RouteNames.groceryDeliveryEarnings,
-                  );
-
-                case 2:
-                  context.go(
-                    RouteNames.groceryDeliveryHistory,
-                  );
-
-                case 3:
-                  context.go(
-                    RouteNames.groceryDeliveryAccount,
-                  );
-
-                default:
-                  return;
-              }
-            },
-          );
-        },
+      _buildDeliveryShellRoute(
+        ref: ref,
+        serviceType: PartnerServiceType.groceryDelivery,
+        homeRoute: RouteNames.groceryDeliveryHome,
+        earningsRoute: RouteNames.groceryDeliveryEarnings,
+        historyRoute: RouteNames.groceryDeliveryHistory,
+        accountRoute: RouteNames.groceryDeliveryAccount,
+        requestRoute: RouteNames.groceryDeliveryRequest,
+        homeName: 'groceryDeliveryHome',
+        earningsName: 'groceryDeliveryEarnings',
+        historyName: 'groceryDeliveryHistory',
+        accountName: 'groceryDeliveryAccount',
+        routeForStage: _routeForDeliveryStage,
       ),
 
       GoRoute(
@@ -1227,126 +1289,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       GoRoute(
-        path: RouteNames.foodDeliveryHistory,
-        name: 'foodDeliveryHistory',
-        builder: (context, state) {
-          return DeliveryHistoryEarningsScreen(
-            serviceType: PartnerServiceType.foodDelivery,
-            initialTabIndex: 0,
-            onBack: () {
-              context.go(
-                RouteNames.foodDeliveryHome,
-              );
-            },
-            onNavigationSelected: (index) {
-              switch (index) {
-                case 0:
-                  context.go(RouteNames.foodDeliveryHome);
-                case 1:
-                  context.go(RouteNames.foodDeliveryEarnings);
-                case 2:
-                  context.go(RouteNames.foodDeliveryHistory);
-                case 3:
-                  context.go(RouteNames.foodDeliveryAccount);
-                default:
-                  return;
-              }
-            },
-          );
-        },
-      ),
-
-      GoRoute(
-        path: RouteNames.foodDeliveryEarnings,
-        name: 'foodDeliveryEarnings',
-        builder: (context, state) {
-          return DeliveryHistoryEarningsScreen(
-            serviceType: PartnerServiceType.foodDelivery,
-            initialTabIndex: 1,
-            onBack: () {
-              context.go(
-                RouteNames.foodDeliveryHome,
-              );
-            },
-            onNavigationSelected: (index) {
-              switch (index) {
-                case 0:
-                  context.go(RouteNames.foodDeliveryHome);
-                case 1:
-                  context.go(RouteNames.foodDeliveryEarnings);
-                case 2:
-                  context.go(RouteNames.foodDeliveryHistory);
-                case 3:
-                  context.go(RouteNames.foodDeliveryAccount);
-                default:
-                  return;
-              }
-            },
-          );
-        },
-      ),
-
-      GoRoute(
-        path: RouteNames.groceryDeliveryHistory,
-        name: 'groceryDeliveryHistory',
-        builder: (context, state) {
-          return DeliveryHistoryEarningsScreen(
-            serviceType: PartnerServiceType.groceryDelivery,
-            initialTabIndex: 0,
-            onBack: () {
-              context.go(
-                RouteNames.groceryDeliveryHome,
-              );
-            },
-            onNavigationSelected: (index) {
-              switch (index) {
-                case 0:
-                  context.go(RouteNames.groceryDeliveryHome);
-                case 1:
-                  context.go(RouteNames.groceryDeliveryEarnings);
-                case 2:
-                  context.go(RouteNames.groceryDeliveryHistory);
-                case 3:
-                  context.go(RouteNames.groceryDeliveryAccount);
-                default:
-                  return;
-              }
-            },
-          );
-        },
-      ),
-
-      GoRoute(
-        path: RouteNames.groceryDeliveryEarnings,
-        name: 'groceryDeliveryEarnings',
-        builder: (context, state) {
-          return DeliveryHistoryEarningsScreen(
-            serviceType: PartnerServiceType.groceryDelivery,
-            initialTabIndex: 1,
-            onBack: () {
-              context.go(
-                RouteNames.groceryDeliveryHome,
-              );
-            },
-            onNavigationSelected: (index) {
-              switch (index) {
-                case 0:
-                  context.go(RouteNames.groceryDeliveryHome);
-                case 1:
-                  context.go(RouteNames.groceryDeliveryEarnings);
-                case 2:
-                  context.go(RouteNames.groceryDeliveryHistory);
-                case 3:
-                  context.go(RouteNames.groceryDeliveryAccount);
-                default:
-                  return;
-              }
-            },
-          );
-        },
-      ),
-
-      GoRoute(
         path: RouteNames.foodDeliveryCashActivity,
         name: 'foodDeliveryCashActivity',
         builder: (context, state) {
@@ -1371,84 +1313,6 @@ final routerProvider = Provider<GoRouter>((ref) {
               context.go(
                 RouteNames.groceryDeliveryHome,
               );
-            },
-          );
-        },
-      ),
-
-      GoRoute(
-        path: RouteNames.foodDeliveryAccount,
-        name: 'foodDeliveryAccount',
-        builder: (context, state) {
-          return FoodGroceryPartnerAccountScreen(
-            serviceType: PartnerServiceType.foodDelivery,
-            onBack: () {
-              context.go(
-                RouteNames.foodDeliveryHome,
-              );
-            },
-            onDeliveries: () {
-              context.go(
-                RouteNames.foodDeliveryHistory,
-              );
-            },
-            onEarnings: () {
-              context.go(
-                RouteNames.foodDeliveryEarnings,
-              );
-            },
-            onNavigationSelected: (index) {
-              switch (index) {
-                case 0:
-                  context.go(RouteNames.foodDeliveryHome);
-                case 1:
-                  context.go(RouteNames.foodDeliveryEarnings);
-                case 2:
-                  context.go(RouteNames.foodDeliveryHistory);
-                case 3:
-                  return;
-                default:
-                  return;
-              }
-            },
-          );
-        },
-      ),
-
-      GoRoute(
-        path: RouteNames.groceryDeliveryAccount,
-        name: 'groceryDeliveryAccount',
-        builder: (context, state) {
-          return FoodGroceryPartnerAccountScreen(
-            serviceType: PartnerServiceType.groceryDelivery,
-            onBack: () {
-              context.go(
-                RouteNames.groceryDeliveryHome,
-              );
-            },
-            onDeliveries: () {
-              context.go(
-                RouteNames.groceryDeliveryHistory,
-              );
-            },
-            onEarnings: () {
-              context.go(
-                RouteNames.groceryDeliveryEarnings,
-              );
-            },
-            onNavigationSelected: (index) {
-              switch (index) {
-                case 0:
-                  context.go(RouteNames.groceryDeliveryHome);
-                case 1:
-                  context.go(RouteNames.groceryDeliveryEarnings);
-                case 2:
-                  context.go(RouteNames.groceryDeliveryHistory);
-                case 3:
-                  return;
-                default:
-                  return;
-              }
             },
           );
         },

@@ -111,9 +111,29 @@ class DriverProfile {
   final String selfieVerificationStatus;
   final List<String> approvedServices;
   final List<String> selectedServices;
+  final String? deliveryVehicleType;
+  final String? deliveryVehicleMake;
+  final String? deliveryVehicleModel;
+  final String? deliveryVehiclePlate;
 
   bool get isSelfiePending =>
       selfieVerificationStatus.toUpperCase() == 'PENDING' && !isOnline;
+
+  bool get isCabDriver =>
+      approvedServices.isEmpty ||
+      approvedServices.any((s) => s.contains('CAB'));
+
+  bool get isFoodGroceryOnly =>
+      !isCabDriver &&
+      approvedServices.any((s) => s.contains('FOOD') || s.contains('GROCERY'));
+
+  bool get isFleetDriver => driverType == 'FLEET' && isCabDriver;
+
+  bool get hasDeliveryVehicle =>
+      (deliveryVehicleType?.trim().isNotEmpty ?? false) ||
+      (deliveryVehicleMake?.trim().isNotEmpty ?? false) ||
+      (deliveryVehicleModel?.trim().isNotEmpty ?? false) ||
+      (deliveryVehiclePlate?.trim().isNotEmpty ?? false);
 
   const DriverProfile({
     required this.id,
@@ -139,6 +159,10 @@ class DriverProfile {
     this.selfieVerificationStatus = 'NONE',
     this.approvedServices = const [],
     this.selectedServices = const [],
+    this.deliveryVehicleType,
+    this.deliveryVehicleMake,
+    this.deliveryVehicleModel,
+    this.deliveryVehiclePlate,
   });
 
   String get fullName => '$firstName $lastName';
@@ -186,6 +210,10 @@ class DriverProfile {
               .where((e) => e.isNotEmpty)
               .toList() ??
           const [],
+      deliveryVehicleType: json['deliveryVehicleType'] as String?,
+      deliveryVehicleMake: json['deliveryVehicleMake'] as String?,
+      deliveryVehicleModel: json['deliveryVehicleModel'] as String?,
+      deliveryVehiclePlate: json['deliveryVehiclePlate'] as String?,
     );
   }
 }

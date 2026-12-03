@@ -23,6 +23,7 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
     this.onContinueDelivery,
     this.onSimulateIncomingRequest,
     this.onNavigationSelected,
+    this.showBottomNav = true,
   }) : assert(
           serviceType == PartnerServiceType.foodDelivery ||
               serviceType == PartnerServiceType.groceryDelivery,
@@ -34,6 +35,7 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
   final VoidCallback? onContinueDelivery;
   final ValueChanged<int>? onNavigationSelected;
   final VoidCallback? onSimulateIncomingRequest;
+  final bool showBottomNav;
 
   bool get _isFoodDelivery {
     return serviceType == PartnerServiceType.foodDelivery;
@@ -164,17 +166,47 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
             ),
           ],
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: IconButton(
+              onPressed: () => homeNotifier.loadSummary(),
+              tooltip: 'Refresh status',
+              style: IconButton.styleFrom(
+                backgroundColor:
+                    isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.black.withValues(alpha: 0.07),
+                  ),
+                ),
+              ),
+              icon: Icon(
+                Icons.refresh_rounded,
+                size: 20,
+                color: primaryTextColor,
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            16,
-            12,
-            16,
-            28,
-          ),
-          children: [
+        child: RefreshIndicator(
+          color: AppColors.primaryGold,
+          onRefresh: () => homeNotifier.loadSummary(),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(
+              16,
+              12,
+              16,
+              28,
+            ),
+            children: [
             if (availabilityState.errorMessage != null) ...[
               _ErrorBanner(
                 message: availabilityState.errorMessage!,
@@ -195,6 +227,7 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
                 isOnline: homeState.isOnline,
                 isUpdating: availabilityState.isUpdating ||
                     homeState.isUpdatingAvailability,
+                selectedOrderServices: homeState.selectedOrderServices,
                 onChanged: (value) async {
                   Future<void> applyToggle(bool online) async {
                     await homeNotifier.setOnline(online);
@@ -355,6 +388,10 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
             _SectionHeading(
               title: 'Today’s summary',
               isDark: isDark,
+              actionLabel: 'View earnings',
+              onActionTap: onNavigationSelected == null
+                  ? null
+                  : () => onNavigationSelected!(1),
             ),
             const SizedBox(height: 10),
             _TodaySummaryGrid(
@@ -364,32 +401,35 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
               pendingEarnings: homeState.todaySummary.pendingEarnings,
               cashCollected: homeState.todaySummary.cashCollected,
             ),
-          ],
+            ],
+          ),
         ),
       ),
-      bottomNavigationBar: AppBottomNavBar(
-        currentIndex: 0,
-        onTap: (index) {
-          if (index == 0) {
-            return;
-          }
+      bottomNavigationBar: showBottomNav
+          ? AppBottomNavBar(
+              currentIndex: 0,
+              onTap: (index) {
+                if (index == 0) {
+                  return;
+                }
 
-          if (onNavigationSelected != null) {
-            onNavigationSelected!(index);
-            return;
-          }
+                if (onNavigationSelected != null) {
+                  onNavigationSelected!(index);
+                  return;
+                }
 
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'This delivery section will be available soon.',
-                ),
-              ),
-            );
-        },
-      ),
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'This delivery section will be available soon.',
+                      ),
+                    ),
+                  );
+              },
+            )
+          : null,
     );
   }
 }
@@ -399,93 +439,194 @@ class _AvailabilityCard extends StatelessWidget {
     required this.isDark,
     required this.isOnline,
     required this.isUpdating,
+    required this.selectedOrderServices,
     required this.onChanged,
   });
 
   final bool isDark;
   final bool isOnline;
   final bool isUpdating;
+  final Set<PartnerServiceType> selectedOrderServices;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final cardColor = isDark ? AppColors.surfaceDark : AppColors.surfaceLight;
+    final primaryTextColor = isOnline
+        ? Colors.white
+        : (isDark ? AppColors.textPrimary : AppColors.textPrimaryLight);
+    final secondaryTextColor = isOnline
+        ? Colors.white.withValues(alpha: 0.78)
+        : (isDark ? AppColors.textSecondary : AppColors.textSecondaryLight);
+    final statusColor = isOnline
+        ? AppColors.success
+        : (isDark ? AppColors.textSecondary : AppColors.textSecondaryLight);
 
-    final primaryTextColor =
-        isDark ? AppColors.textPrimary : AppColors.textPrimaryLight;
-
-    final secondaryTextColor =
-        isDark ? AppColors.textSecondary : AppColors.textSecondaryLight;
-
-    final statusColor = isOnline ? AppColors.success : secondaryTextColor;
-
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(18),
+        gradient: isOnline
+            ? const LinearGradient(
+                colors: [Color(0xFF072B52), Color(0xFF04213C)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
+        color: isOnline ? null : cardColor,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: statusColor.withValues(
-            alpha: isOnline ? 0.45 : 0.22,
+          color: isOnline
+              ? AppColors.success.withValues(alpha: 0.45)
+              : (isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.black.withValues(alpha: 0.07)),
+        ),
+        boxShadow: isOnline
+            ? [
+                BoxShadow(
+                  color: const Color(0xFF04213C).withValues(alpha: 0.20),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  color: isOnline
+                      ? AppColors.success.withValues(alpha: 0.18)
+                      : statusColor.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: isUpdating
+                    ? Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: isOnline ? AppColors.primaryGold : statusColor,
+                        ),
+                      )
+                    : Icon(
+                        isOnline
+                            ? Icons.wifi_tethering_rounded
+                            : Icons.power_settings_new_rounded,
+                        color: statusColor,
+                        size: 26,
+                      ),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: statusColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          isOnline ? 'You’re online' : 'You’re offline',
+                          style: AppTextStyles.titleMedium.copyWith(
+                            color: primaryTextColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isOnline
+                          ? 'Receiving eligible Food & Grocery requests.'
+                          : 'Go online to receive delivery requests.',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: secondaryTextColor,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Switch.adaptive(
+                value: isOnline,
+                onChanged: isUpdating ? null : onChanged,
+                activeTrackColor: AppColors.success,
+                activeThumbColor: Colors.white,
+              ),
+            ],
           ),
+          if (isOnline && selectedOrderServices.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (selectedOrderServices
+                    .contains(PartnerServiceType.foodDelivery))
+                  const _ServiceChipBadge(
+                    icon: Icons.restaurant_rounded,
+                    label: 'Food Orders',
+                  ),
+                if (selectedOrderServices
+                    .contains(PartnerServiceType.groceryDelivery))
+                  const _ServiceChipBadge(
+                    icon: Icons.shopping_basket_rounded,
+                    label: 'Grocery Orders',
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ServiceChipBadge extends StatelessWidget {
+  const _ServiceChipBadge({
+    required this.icon,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.primaryGold.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: AppColors.primaryGold.withValues(alpha: 0.35),
         ),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: statusColor.withValues(alpha: 0.13),
-              shape: BoxShape.circle,
+          Icon(icon, size: 13, color: AppColors.primaryGold),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: AppTextStyles.labelSmall.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
             ),
-            child: isUpdating
-                ? Padding(
-                    padding: const EdgeInsets.all(15),
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: statusColor,
-                    ),
-                  )
-                : Icon(
-                    isOnline
-                        ? Icons.wifi_tethering_rounded
-                        : Icons.power_settings_new_rounded,
-                    color: statusColor,
-                    size: 27,
-                  ),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isOnline ? 'You’re online' : 'You’re offline',
-                  style: AppTextStyles.titleMedium.copyWith(
-                    color: primaryTextColor,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  isOnline
-                      ? 'You can receive eligible delivery requests.'
-                      : 'Go online to receive delivery requests.',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: secondaryTextColor,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Switch.adaptive(
-            value: isOnline,
-            onChanged: isUpdating ? null : onChanged,
-            activeTrackColor: AppColors.success,
-            activeThumbColor: Colors.white,
           ),
         ],
       ),
@@ -497,19 +638,52 @@ class _SectionHeading extends StatelessWidget {
   const _SectionHeading({
     required this.title,
     required this.isDark,
+    this.actionLabel,
+    this.onActionTap,
   });
 
   final String title;
   final bool isDark;
+  final String? actionLabel;
+  final VoidCallback? onActionTap;
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: AppTextStyles.titleMedium.copyWith(
-        color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
-        fontWeight: FontWeight.w700,
-      ),
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: AppTextStyles.titleMedium.copyWith(
+              color:
+                  isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        if (actionLabel != null && onActionTap != null)
+          GestureDetector(
+            onTap: onActionTap,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  actionLabel!,
+                  style: AppTextStyles.labelMedium.copyWith(
+                    color: AppColors.primaryGold,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: AppColors.primaryGold,
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -843,7 +1017,12 @@ class _SummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.07),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

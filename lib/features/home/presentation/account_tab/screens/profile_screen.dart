@@ -367,37 +367,39 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   const SizedBox(height: 32),
 
-                  // Supplier Info
-                  _buildSectionHeader('Supplier Details'),
-                  if (profile?.supplier != null) ...[
-                    _buildInfoCard(
-                      icon: Icons.business_rounded,
-                      label: 'Company Name',
-                      value: profile!.supplier!.companyName,
-                    ),
-                    if (profile.supplier!.contactPhone != null || profile.supplier!.email != null)
-                      const SizedBox(height: 12),
-                    if (profile.supplier!.contactPhone != null)
+                  if (profile?.isFleetDriver == true) ...[
+                    // Supplier Info (Fleet Cab drivers only)
+                    _buildSectionHeader('Supplier Details'),
+                    if (profile?.supplier != null) ...[
                       _buildInfoCard(
-                        icon: Icons.phone_rounded,
-                        label: 'Contact Phone',
-                        value: profile.supplier!.contactPhone!,
+                        icon: Icons.business_rounded,
+                        label: 'Company Name',
+                        value: profile!.supplier!.companyName,
                       ),
-                    if (profile.supplier!.contactPhone != null && profile.supplier!.email != null)
-                      const SizedBox(height: 12),
-                    if (profile.supplier!.email != null)
-                      _buildInfoCard(
-                        icon: Icons.email_rounded,
-                        label: 'Email',
-                        value: profile.supplier!.email!,
+                      if (profile.supplier!.contactPhone != null || profile.supplier!.email != null)
+                        const SizedBox(height: 12),
+                      if (profile.supplier!.contactPhone != null)
+                        _buildInfoCard(
+                          icon: Icons.phone_rounded,
+                          label: 'Contact Phone',
+                          value: profile.supplier!.contactPhone!,
+                        ),
+                      if (profile.supplier!.contactPhone != null && profile.supplier!.email != null)
+                        const SizedBox(height: 12),
+                      if (profile.supplier!.email != null)
+                        _buildInfoCard(
+                          icon: Icons.email_rounded,
+                          label: 'Email',
+                          value: profile.supplier!.email!,
+                        ),
+                    ] else ...[
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 12),
+                        child: Text('No supplier assigned.', style: TextStyle(color: Colors.grey)),
                       ),
-                  ] else ...[
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 12),
-                      child: Text('No supplier assigned.', style: TextStyle(color: Colors.grey)),
-                    ),
+                    ],
+                    const SizedBox(height: 32),
                   ],
-                  const SizedBox(height: 32),
 
                   // Vehicle Info (Read-only for security)
                   _buildSectionHeader('Vehicle Details'),
@@ -431,6 +433,37 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       label: 'Vehicle Plate',
                       value: profile.vehicle!.plate.isNotEmpty ? profile.vehicle!.plate : 'N/A',
                     ),
+                  ] else if (profile?.hasDeliveryVehicle == true) ...[
+                    if ((profile!.deliveryVehicleType ?? '').isNotEmpty) ...[
+                      _buildInfoCard(
+                        icon: Icons.two_wheeler_rounded,
+                        label: 'Vehicle Type',
+                        value: _formatVehicleTypeLabel(profile.deliveryVehicleType!),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if ((profile.deliveryVehicleMake ?? '').isNotEmpty) ...[
+                      _buildInfoCard(
+                        icon: Icons.precision_manufacturing_rounded,
+                        label: 'Make',
+                        value: profile.deliveryVehicleMake!,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if ((profile.deliveryVehicleModel ?? '').isNotEmpty) ...[
+                      _buildInfoCard(
+                        icon: Icons.build_circle_outlined,
+                        label: 'Model',
+                        value: profile.deliveryVehicleModel!,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if ((profile.deliveryVehiclePlate ?? '').isNotEmpty)
+                      _buildInfoCard(
+                        icon: Icons.numbers_rounded,
+                        label: 'Vehicle Plate',
+                        value: profile.deliveryVehiclePlate!,
+                      ),
                   ] else ...[
                     const Padding(
                       padding: EdgeInsets.only(bottom: 12),
@@ -441,20 +474,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
                   // Document Status
                   _buildSectionHeader('Verification Documents'),
-                  if (profile != null && profile.documents.isNotEmpty)
-                    ...profile.documents.map((doc) => Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _buildDocumentTile(
-                            doc.uploadedName ?? doc.type.replaceAll('_', ' '),
-                            doc.status == 'APPROVED',
-                            doc.fileUrl,
+                  Builder(
+                    builder: (context) {
+                      final visibleDocs = profile == null
+                          ? const []
+                          : _visibleDocumentsForProfile(profile);
+                      if (visibleDocs.isEmpty) {
+                        return const Padding(
+                          padding: EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            'No documents uploaded yet.',
+                            style: TextStyle(color: Colors.grey),
                           ),
-                        ))
-                  else
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 12),
-                      child: Text('No documents uploaded yet.', style: TextStyle(color: Colors.grey)),
-                    ),
+                        );
+                      }
+                      return Column(
+                        children: visibleDocs
+                            .map(
+                              (doc) => Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: _buildDocumentTile(
+                                  _formatDocumentTitle(doc),
+                                  doc.status,
+                                  doc.fileUrl,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      );
+                    },
+                  ),
                 ],
               ),
             ),
@@ -571,7 +620,69 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Widget _buildDocumentTile(String title, bool isVerified, String url) {
+  String _formatVehicleTypeLabel(String raw) {
+    final clean = raw.trim().replaceAll('_', ' ');
+    if (clean.isEmpty) return 'N/A';
+    return clean
+        .split(RegExp(r'\s+'))
+        .map((w) => w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+        .join(' ');
+  }
+
+  List<dynamic> _visibleDocumentsForProfile(dynamic profile) {
+    final docs = profile.documents as List<dynamic>;
+    if (profile.isFoodGroceryOnly == true) {
+      const cabOnlyTypes = {
+        'TAXI_LICENSE',
+        'CPC_CERTIFICATE',
+        'VEHICLE_PHOTO_INTERIOR',
+      };
+      return docs
+          .where((d) => !cabOnlyTypes.contains(d.type.toString().toUpperCase()))
+          .toList();
+    }
+    return docs;
+  }
+
+  String _formatDocumentTitle(dynamic doc) {
+    final uploaded = doc.uploadedName?.toString().trim();
+    if (uploaded != null && uploaded.isNotEmpty) {
+      return uploaded;
+    }
+    const labels = <String, String>{
+      'PROFILE_PHOTO': 'Profile Photo',
+      'ID_CARD': 'National ID / Passport',
+      'PROOF_OF_ADDRESS': 'Proof of Address',
+      'WORK_PERMIT': 'Work Permit / Right to Work',
+      'POLICE_CLEARANCE': 'Police Conduct Certificate',
+      'MEDICAL_CERTIFICATE': 'Medical Certificate',
+      'DRIVING_LICENSE': 'Driving License (Front)',
+      'DRIVING_LICENSE_BACK': 'Driving License (Back)',
+      'CPC_CERTIFICATE': 'CPC Certificate',
+      'VEHICLE_REGISTRATION': 'Vehicle Registration',
+      'INSURANCE': 'Insurance Certificate',
+      'ROADWORTHINESS': 'Roadworthiness / MOT',
+      'TAXI_LICENSE': 'Taxi / PHV License',
+      'VEHICLE_PHOTO_FRONT': 'Vehicle Photo (Front)',
+      'VEHICLE_PHOTO_BACK': 'Vehicle Photo (Back)',
+      'VEHICLE_PHOTO_SIDE': 'Vehicle Photo (Side)',
+      'VEHICLE_PHOTO_INTERIOR': 'Vehicle Photo (Interior)',
+    };
+    final key = doc.type.toString().trim().toUpperCase();
+    return labels[key] ?? _formatVehicleTypeLabel(key);
+  }
+
+  Widget _buildDocumentTile(String title, String rawStatus, String url) {
+    final status = rawStatus.trim().toUpperCase();
+    final isVerified = status == 'APPROVED';
+    final isRejected = status == 'REJECTED';
+    final statusColor = isVerified
+        ? AppColors.success
+        : (isRejected ? AppColors.error : AppColors.warning);
+    final statusLabel = isVerified
+        ? 'VERIFIED'
+        : (isRejected ? 'REJECTED' : 'PENDING');
+
     return GestureDetector(
       onTap: () async {
         if (url.isNotEmpty) {
@@ -587,28 +698,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
-          border: Border.all(color: isVerified ? AppColors.success.withOpacity(0.3) : AppColors.warning.withOpacity(0.3)),
+          border: Border.all(color: statusColor.withOpacity(0.3)),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [
-            Icon(isVerified ? Icons.verified_rounded : Icons.pending_rounded, 
-                 color: isVerified ? AppColors.success : AppColors.warning),
+            Icon(
+              isVerified
+                  ? Icons.verified_rounded
+                  : (isRejected ? Icons.cancel_rounded : Icons.pending_rounded),
+              color: statusColor,
+            ),
             const SizedBox(width: 16),
             Expanded(
               child: Text(
-                title, 
+                title,
                 style: AppTextStyles.bodyMedium,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             Text(
-              isVerified ? 'VERIFIED' : 'PENDING',
+              statusLabel,
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
-                color: isVerified ? AppColors.success : AppColors.warning,
+                color: statusColor,
               ),
             ),
           ],

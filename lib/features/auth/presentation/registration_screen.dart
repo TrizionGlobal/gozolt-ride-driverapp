@@ -67,7 +67,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   final _otpKey = GlobalKey<OtpInputFieldState>();
 
   // Step 2: Identity & Contact Info
-  late final TextEditingController _fullNameController;
+  late final TextEditingController _firstNameController;
+  late final TextEditingController _lastNameController;
   late final TextEditingController _dobController;
   late final TextEditingController _nationalityController;
   late final TextEditingController _nationalIdController;
@@ -106,7 +107,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     super.initState();
     _otpController = TextEditingController();
 
-    _fullNameController = TextEditingController();
+    _firstNameController = TextEditingController();
+    _lastNameController = TextEditingController();
     _dobController = TextEditingController();
     _nationalityController = TextEditingController();
     _nationalIdController = TextEditingController();
@@ -140,7 +142,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   void dispose() {
     _otpController.dispose();
 
-    _fullNameController.dispose();
+    _firstNameController.dispose();
+    _lastNameController.dispose();
     _dobController.dispose();
     _nationalityController.dispose();
     _nationalIdController.dispose();
@@ -930,8 +933,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         break;
 
       case 3: // Identity & Contact Details
-        if (state.request.fullName.trim().isEmpty) {
-          return 'Please enter your full legal name';
+        if (state.request.firstName.trim().isEmpty) {
+          return 'Please enter your first name';
+        }
+        if (state.request.lastName.trim().isEmpty) {
+          return 'Please enter your last name';
         }
 
         if (state.request.dateOfBirth == null ||
@@ -1970,9 +1976,14 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         }),
         const SizedBox(height: 24),
 
-        _buildTextField('Full Legal Name', _fullNameController,
-            (v) => notifier.setFullName(v),
-            hintText: 'Enter name exactly as on passport'),
+        _buildTextField('First Name', _firstNameController,
+            (v) => notifier.setFirstName(v),
+            hintText: 'Enter first name as on passport'),
+        const SizedBox(height: 16),
+
+        _buildTextField('Last Name', _lastNameController,
+            (v) => notifier.setLastName(v),
+            hintText: 'Enter last name as on passport'),
         const SizedBox(height: 16),
 
         // Date of birth

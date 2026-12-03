@@ -11,6 +11,7 @@ import '../../../../core/providers/theme_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../driver/presentation/providers/driver_provider.dart';
 import '../home_shell.dart';
+import '../widgets/bottom_nav_bar.dart';
 import 'screens/help_center_screen.dart';
 import 'screens/privacy_screen.dart';
 import 'screens/profile_screen.dart';
@@ -21,13 +22,26 @@ import 'screens/payout_details_screen.dart';
 import 'screens/tip_wallet_screen.dart';
 
 class AccountTabScreen extends ConsumerWidget {
-  const AccountTabScreen({super.key});
+  const AccountTabScreen({
+    super.key,
+    this.isFoodGrocery = false,
+    this.onDeliveries,
+    this.onEarnings,
+    this.onNavigationSelected,
+  });
+
+  final bool isFoodGrocery;
+  final VoidCallback? onDeliveries;
+  final VoidCallback? onEarnings;
+  final ValueChanged<int>? onNavigationSelected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(driverProfileProvider);
     final profile = profileAsync.valueOrNull;
     final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
+    final showFoodGrocery =
+        isFoodGrocery || (profile?.isFoodGroceryOnly ?? false);
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -167,10 +181,16 @@ class AccountTabScreen extends ConsumerWidget {
                 ),
                 _menuItem(
                   context,
-                  icon: Icons.directions_car_outlined,
-                  label: 'My Rides',
+                  icon: showFoodGrocery
+                      ? Icons.delivery_dining_outlined
+                      : Icons.directions_car_outlined,
+                  label: showFoodGrocery ? 'My Deliveries' : 'My Rides',
                   onTap: () {
-                    ref.read(homeTabIndexProvider.notifier).state = 2;
+                    if (onDeliveries != null) {
+                      onDeliveries!();
+                    } else {
+                      ref.read(homeTabIndexProvider.notifier).state = 2;
+                    }
                   },
                 ),
                 _menuItem(
@@ -178,27 +198,32 @@ class AccountTabScreen extends ConsumerWidget {
                   icon: Icons.account_balance_wallet_outlined,
                   label: 'Earnings & Payouts',
                   onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const WalletScreen(),
-                      ),
-                    );
+                    if (onEarnings != null) {
+                      onEarnings!();
+                    } else {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const WalletScreen(),
+                        ),
+                      );
+                    }
                   },
                 ),
-                _menuItem(
-                  context,
-                  icon: Icons.wallet_giftcard_outlined,
-                  label: 'Wallet (Tips)',
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const TipWalletScreen(),
-                      ),
-                    );
-                  },
-                ),
+                if (!showFoodGrocery)
+                  _menuItem(
+                    context,
+                    icon: Icons.wallet_giftcard_outlined,
+                    label: 'Wallet (Tips)',
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const TipWalletScreen(),
+                        ),
+                      );
+                    },
+                  ),
                 _menuItem(
                   context,
                   icon: Icons.account_balance,
@@ -329,6 +354,12 @@ class AccountTabScreen extends ConsumerWidget {
           ),
         ],
       ),
+      bottomNavigationBar: onNavigationSelected != null
+          ? AppBottomNavBar(
+              currentIndex: 3,
+              onTap: onNavigationSelected!,
+            )
+          : null,
     );
   }
 

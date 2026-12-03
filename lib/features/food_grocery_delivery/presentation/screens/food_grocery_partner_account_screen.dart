@@ -14,7 +14,6 @@ import '../../../home/presentation/account_tab/screens/privacy_screen.dart';
 import '../../../home/presentation/account_tab/screens/profile_screen.dart';
 import '../../../home/presentation/account_tab/screens/ratings_screen.dart';
 import '../../../home/presentation/account_tab/screens/terms_screen.dart';
-import '../../../home/presentation/account_tab/screens/tip_wallet_screen.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
 import '../../../home/presentation/widgets/bottom_nav_bar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -183,17 +182,6 @@ class FoodGroceryPartnerAccountScreen extends ConsumerWidget {
                   icon: Icons.account_balance_wallet_outlined,
                   label: 'Earnings & Payouts',
                   onTap: onEarnings,
-                ),
-                _AccountMenuTile(
-                  isDark: isDark,
-                  icon: Icons.wallet_giftcard_outlined,
-                  label: 'Wallet (Tips)',
-                  onTap: () {
-                    _openScreen(
-                      context,
-                      const TipWalletScreen(),
-                    );
-                  },
                 ),
                 _AccountMenuTile(
                   isDark: isDark,

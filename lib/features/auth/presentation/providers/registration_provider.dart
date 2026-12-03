@@ -72,6 +72,20 @@ class RegistrationNotifier extends StateNotifier<RegistrationState> {
 
   void setFullName(String value) =>
       state = state.copyWith(request: state.request.copyWith(fullName: value));
+
+  void setFirstName(String value) {
+    final full = '${value.trim()} ${state.request.lastName.trim()}'.trim();
+    state = state.copyWith(
+      request: state.request.copyWith(firstName: value, fullName: full),
+    );
+  }
+
+  void setLastName(String value) {
+    final full = '${state.request.firstName.trim()} ${value.trim()}'.trim();
+    state = state.copyWith(
+      request: state.request.copyWith(lastName: value, fullName: full),
+    );
+  }
   void setPhoneNumber(String value) => state =
       state.copyWith(request: state.request.copyWith(phoneNumber: value));
   void setEmail(String value) =>

@@ -100,8 +100,14 @@ class FoodGroceryDriverDatasource {
     return [];
   }
 
-  Future<List<Map<String, dynamic>>> getDeliveryHistory() async {
-    final res = await _dio.get(ApiConstants.foodGroceryDriverHistory);
+  Future<List<Map<String, dynamic>>> getDeliveryHistory({
+    int page = 1,
+    int limit = 30,
+  }) async {
+    final res = await _dio.get(
+      ApiConstants.foodGroceryDriverHistory,
+      queryParameters: {'page': page, 'limit': limit},
+    );
     final raw = _unwrap(res.data);
     if (raw is List) {
       return raw.map((item) => Map<String, dynamic>.from(item as Map)).toList();
