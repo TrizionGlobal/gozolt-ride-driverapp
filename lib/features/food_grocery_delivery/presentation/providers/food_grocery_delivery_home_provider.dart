@@ -6,7 +6,9 @@ import '../../../../core/providers/storage_provider.dart';
 import '../../../driver/presentation/providers/location_provider.dart';
 import '../../data/datasources/food_grocery_remote_datasource.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
+import '../../../partner_services/presentation/providers/partner_availability_provider.dart';
 import '../../domain/models/active_delivery_summary.dart';
+import '../../domain/models/delivery_job.dart';
 import '../../domain/models/delivery_today_summary.dart';
 import '../../domain/models/delivery_job_stage.dart';
 import 'food_grocery_delivery_session_provider.dart';
@@ -25,6 +27,7 @@ class FoodGroceryDeliveryHomeState {
     this.activeDelivery,
     this.todaySummary = DeliveryTodaySummary.empty,
     this.pendingIncomingOffer,
+    this.shouldAutoResumeDelivery = false,
     this.errorMessage,
   });
 
@@ -36,6 +39,7 @@ class FoodGroceryDeliveryHomeState {
   final ActiveDeliverySummary? activeDelivery;
   final DeliveryTodaySummary todaySummary;
   final Map<String, dynamic>? pendingIncomingOffer;
+  final bool shouldAutoResumeDelivery;
   final String? errorMessage;
 
   bool get hasActiveDelivery {
@@ -60,6 +64,7 @@ class FoodGroceryDeliveryHomeState {
     DeliveryTodaySummary? todaySummary,
     Map<String, dynamic>? pendingIncomingOffer,
     bool clearPendingIncomingOffer = false,
+    bool? shouldAutoResumeDelivery,
     String? errorMessage,
     bool clearError = false,
   }) {
@@ -77,6 +82,8 @@ class FoodGroceryDeliveryHomeState {
       pendingIncomingOffer: clearPendingIncomingOffer
           ? null
           : pendingIncomingOffer ?? this.pendingIncomingOffer,
+      shouldAutoResumeDelivery:
+          shouldAutoResumeDelivery ?? this.shouldAutoResumeDelivery,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
     );
   }
@@ -178,6 +185,10 @@ class FoodGroceryDeliveryHomeNotifier
     state = state.copyWith(clearPendingIncomingOffer: true);
   }
 
+  void clearAutoResumeDelivery() {
+    state = state.copyWith(shouldAutoResumeDelivery: false);
+  }
+
   final Set<String> _recordedCompletedDeliveryIds = <String>{};
 
   Future<void> loadSummary() async {
@@ -228,6 +239,41 @@ class FoodGroceryDeliveryHomeNotifier
         ),
       );
 
+      _syncPartnerAvailability(
+        backendOnline,
+        syncedSelection ?? state.selectedOrderServices,
+      );
+
+      final rawActiveJob = data['activeJob'];
+      if (rawActiveJob is Map) {
+        final job = DeliveryJob.fromMap(Map<String, dynamic>.from(rawActiveJob));
+        if (!job.stage.isTerminal) {
+          final hadNoLocalJob = state.activeDelivery == null &&
+              _ref
+                      .read(foodGroceryDeliverySessionProvider(job.serviceType))
+                      .activeJob ==
+                  null;
+          _ref
+              .read(foodGroceryDeliverySessionProvider(job.serviceType).notifier)
+              .setActiveJob(job);
+          _ref.read(partnerAvailabilityProvider.notifier).beginActiveWork(
+                service: job.serviceType,
+                workId: job.deliveryId,
+              );
+          _ref.read(socketServiceProvider).joinFoodGroceryOrder(job.deliveryId);
+          state = state.copyWith(
+            activeDelivery: ActiveDeliverySummary(
+              deliveryId: job.deliveryId,
+              orderId: job.orderId,
+              serviceType: job.serviceType,
+              businessName: job.businessName,
+              stage: job.stage,
+            ),
+            shouldAutoResumeDelivery: hadNoLocalJob,
+          );
+        }
+      }
+
       if (becameOnline) {
         final socketService = _ref.read(socketServiceProvider);
         socketService.setFoodGroceryOnline(true);
@@ -254,12 +300,23 @@ class FoodGroceryDeliveryHomeNotifier
     );
   }
 
+  void _syncPartnerAvailability(
+    bool isOnline,
+    Set<PartnerServiceType> services,
+  ) {
+    _ref.read(partnerAvailabilityProvider.notifier).syncOnlineServices(
+          isOnline: isOnline,
+          onlineServices: services,
+        );
+  }
+
   Future<void> setOrderServices(Set<PartnerServiceType> services) async {
     if (services.isEmpty) return;
     state = state.copyWith(
       selectedOrderServices: services,
       clearError: true,
     );
+    _syncPartnerAvailability(state.isOnline, services);
     try {
       final ds = _ref.read(foodGroceryDriverDatasourceProvider);
       final apiList = services
@@ -291,6 +348,7 @@ class FoodGroceryDeliveryHomeNotifier
       selectedOrderServices: next,
       clearError: true,
     );
+    _syncPartnerAvailability(state.isOnline, next);
 
     try {
       final ds = _ref.read(foodGroceryDriverDatasourceProvider);
@@ -342,6 +400,7 @@ class FoodGroceryDeliveryHomeNotifier
         isUpdatingAvailability: false,
         clearError: true,
       );
+      _syncPartnerAvailability(value, state.selectedOrderServices);
 
       if (value && !state.hasActiveDelivery) {
         _ref
@@ -426,6 +485,9 @@ class FoodGroceryDeliveryHomeNotifier
       clearActiveDelivery: true,
       clearError: true,
     );
+    if (state.isOnline) {
+      loadSummary();
+    }
   }
 
   void updateTodaySummary(

@@ -5,11 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/network/socket_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../driver/presentation/providers/location_provider.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
 import '../providers/food_grocery_delivery_session_provider.dart';
+import '../widgets/delivery_map_icons.dart';
+import 'delivery_chat_screen.dart';
 
 class NavigateToPickupScreen extends ConsumerStatefulWidget {
   const NavigateToPickupScreen({
@@ -33,6 +36,35 @@ class NavigateToPickupScreen extends ConsumerStatefulWidget {
 class _NavigateToPickupScreenState
     extends ConsumerState<NavigateToPickupScreen> {
   GoogleMapController? _mapController;
+  BitmapDescriptor? _navigatorIcon;
+  BitmapDescriptor? _supplierIcon;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMapIcons();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final job = ref
+          .read(foodGroceryDeliverySessionProvider(widget.serviceType))
+          .activeJob;
+      if (job != null) {
+        ref.read(socketServiceProvider).joinFoodGroceryOrder(job.deliveryId);
+      }
+    });
+  }
+
+  Future<void> _loadMapIcons() async {
+    final isStore = widget.serviceType == PartnerServiceType.groceryDelivery;
+    final results = await Future.wait([
+      loadFoodGroceryNavigatorIcon(),
+      loadSupplierPinIcon(isStore: isStore),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _navigatorIcon = results[0];
+      _supplierIcon = results[1];
+    });
+  }
 
   static const String _darkMapStyle = '''
 [
@@ -195,6 +227,12 @@ class _NavigateToPickupScreenState
             position.longitude,
           );
 
+    final hasCustomerLocation =
+        job.deliveryLatitude != 0 && job.deliveryLongitude != 0;
+    final customerLocation = hasCustomerLocation
+        ? LatLng(job.deliveryLatitude, job.deliveryLongitude)
+        : null;
+
     final markers = <Marker>{
       Marker(
         markerId: const MarkerId('pickup'),
@@ -203,10 +241,23 @@ class _NavigateToPickupScreenState
           title: job.businessName,
           snippet: job.pickupAddress,
         ),
-        icon: BitmapDescriptor.defaultMarkerWithHue(
-          BitmapDescriptor.hueYellow,
-        ),
+        icon: _supplierIcon ??
+            BitmapDescriptor.defaultMarkerWithHue(
+              BitmapDescriptor.hueYellow,
+            ),
       ),
+      if (customerLocation != null)
+        Marker(
+          markerId: const MarkerId('customer'),
+          position: customerLocation,
+          infoWindow: InfoWindow(
+            title: job.customerName,
+            snippet: job.deliveryAddress,
+          ),
+          icon: BitmapDescriptor.defaultMarkerWithHue(
+            BitmapDescriptor.hueGreen,
+          ),
+        ),
       if (driverLocation != null)
         Marker(
           markerId: const MarkerId('driver'),
@@ -214,9 +265,12 @@ class _NavigateToPickupScreenState
           infoWindow: const InfoWindow(
             title: 'Your location',
           ),
-          icon: BitmapDescriptor.defaultMarkerWithHue(
-            BitmapDescriptor.hueAzure,
-          ),
+          anchor: const Offset(0.5, 0.5),
+          flat: true,
+          icon: _navigatorIcon ??
+              BitmapDescriptor.defaultMarkerWithHue(
+                BitmapDescriptor.hueAzure,
+              ),
         ),
     };
 
@@ -232,6 +286,19 @@ class _NavigateToPickupScreenState
           ],
           color: AppColors.primaryGold,
           width: 5,
+        ),
+      if (customerLocation != null)
+        Polyline(
+          polylineId: const PolylineId(
+            'pickup-to-customer-route',
+          ),
+          points: [
+            pickupLocation,
+            customerLocation,
+          ],
+          color: AppColors.primaryGold.withValues(alpha: 0.45),
+          width: 3,
+          patterns: [PatternItem.dash(18), PatternItem.gap(10)],
         ),
     };
 
@@ -258,6 +325,23 @@ class _NavigateToPickupScreenState
           ),
         ),
         actions: [
+          IconButton(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => DeliveryChatScreen(
+                    deliveryId: job.deliveryId,
+                    customerName: job.customerName,
+                  ),
+                ),
+              );
+            },
+            tooltip: 'Message customer',
+            icon: Icon(
+              Icons.chat_bubble_outline_rounded,
+              color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
+            ),
+          ),
           if (widget.onViewDetails != null)
             IconButton(
               onPressed: widget.onViewDetails,

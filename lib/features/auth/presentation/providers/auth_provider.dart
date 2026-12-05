@@ -15,6 +15,10 @@ import '../../../driver/presentation/providers/earnings_provider.dart';
 import '../../../home/presentation/home_shell.dart';
 import '../../../ride/presentation/providers/ride_session_provider.dart';
 import '../../../driver/data/models/driver_status.dart';
+import '../../../food_grocery_delivery/data/datasources/food_grocery_remote_datasource.dart';
+import '../../../food_grocery_delivery/presentation/providers/food_grocery_delivery_home_provider.dart';
+import '../../../partner_services/domain/models/partner_service_type.dart';
+import '../../../partner_services/presentation/providers/partner_availability_provider.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final dio = ref.watch(dioProvider);
@@ -123,11 +127,19 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
-    // Before actually logging out, set driver to offline if possible to stop location tracking gracefully
+    // Before actually logging out, set driver to offline to stop location tracking and partner dispatch
     _ref.read(driverStatusProvider.notifier).state = DriverStatus.offline;
 
+    try {
+      await _ref
+          .read(foodGroceryDriverDatasourceProvider)
+          .updatePartnerAvailability(onlineServices: const []);
+    } catch (_) {}
+
     // Disconnect sockets directly
-    _ref.read(socketServiceProvider).disconnect();
+    final socketService = _ref.read(socketServiceProvider);
+    socketService.setFoodGroceryOnline(false);
+    socketService.disconnect();
 
     await _repository.logout();
     state = const AuthUnauthenticated();
@@ -139,6 +151,13 @@ class AuthNotifier extends StateNotifier<AuthState> {
     _ref.invalidate(todayEarningsProvider);
     _ref.invalidate(earningsScreenProvider);
     _ref.invalidate(rideSessionProvider);
+    _ref.read(partnerAvailabilityProvider.notifier).reset();
+    _ref.invalidate(
+      foodGroceryDeliveryHomeProvider(PartnerServiceType.foodDelivery),
+    );
+    _ref.invalidate(
+      foodGroceryDeliveryHomeProvider(PartnerServiceType.groceryDelivery),
+    );
 
     // Attempt to resolve the locationUpdateProvider to stop tracking
     try {

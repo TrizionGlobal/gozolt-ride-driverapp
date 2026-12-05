@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/socket_service.dart';
+import '../../data/datasources/food_grocery_remote_datasource.dart';
 import '../../domain/models/delivery_chat_message.dart';
 
 class DeliveryChatState {
@@ -32,6 +33,7 @@ class DeliveryChatState {
 class DeliveryChatNotifier extends StateNotifier<DeliveryChatState> {
   final Ref _ref;
   StreamSubscription? _socketSub;
+  Timer? _pollTimer;
 
   DeliveryChatNotifier(
     this.deliveryId,
@@ -39,25 +41,78 @@ class DeliveryChatNotifier extends StateNotifier<DeliveryChatState> {
   ) : super(
           const DeliveryChatState(),
         ) {
-    _socketSub = _ref
-        .read(socketServiceProvider)
-        .onFoodGroceryChatMessage
-        .listen((data) {
+    final socketService = _ref.read(socketServiceProvider);
+    socketService.joinFoodGroceryOrder(deliveryId);
+    _socketSub = socketService.onFoodGroceryChatMessage.listen((data) {
+      final msgOrderId = data['orderId']?.toString();
+      if (msgOrderId != null && msgOrderId != deliveryId) {
+        return;
+      }
+      final senderRole = data['senderRole']?.toString().toUpperCase();
+      if (senderRole == 'DRIVER') {
+        return;
+      }
       final msgText =
           data['message']?.toString() ?? data['text']?.toString() ?? '';
-      if (msgText.isNotEmpty) {
+      if (msgText.trim().isNotEmpty) {
         addIncomingMessage(
           DeliveryChatMessage(
             id: data['id']?.toString() ??
                 'msg-${DateTime.now().millisecondsSinceEpoch}',
             deliveryId: deliveryId,
-            message: msgText,
+            message: msgText.trim(),
             sentByPartner: false,
-            sentAt: DateTime.now(),
+            sentAt: DateTime.tryParse(data['createdAt']?.toString() ?? '') ??
+                DateTime.now(),
           ),
         );
       }
     });
+    loadHistory();
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (mounted) {
+        loadHistory();
+      }
+    });
+  }
+
+  Future<void> loadHistory() async {
+    try {
+      final ds = _ref.read(foodGroceryDriverDatasourceProvider);
+      final rawList = await ds.getChatMessages(deliveryId);
+      if (!mounted) return;
+      final loaded = <DeliveryChatMessage>[];
+      for (final raw in rawList) {
+        final text =
+            raw['message']?.toString() ?? raw['text']?.toString() ?? '';
+        if (text.trim().isEmpty) continue;
+        final senderRole = raw['senderRole']?.toString().toUpperCase();
+        loaded.add(
+          DeliveryChatMessage(
+            id: raw['id']?.toString() ??
+                'hist-${loaded.length}-${DateTime.now().millisecondsSinceEpoch}',
+            deliveryId: deliveryId,
+            message: text.trim(),
+            sentByPartner: senderRole == 'DRIVER',
+            sentAt: DateTime.tryParse(raw['createdAt']?.toString() ?? '') ??
+                DateTime.now(),
+          ),
+        );
+      }
+      if (loaded.isEmpty) return;
+      final existingIds = loaded.map((m) => m.id).toSet();
+      final extras = state.messages
+          .where((m) =>
+              !existingIds.contains(m.id) &&
+              !loaded.any((l) =>
+                  l.sentByPartner == m.sentByPartner &&
+                  l.message == m.message))
+          .toList();
+      state = state.copyWith(
+        messages: List<DeliveryChatMessage>.unmodifiable([...loaded, ...extras]),
+        clearError: true,
+      );
+    } catch (_) {}
   }
 
   final String deliveryId;
@@ -74,14 +129,24 @@ class DeliveryChatNotifier extends StateNotifier<DeliveryChatState> {
       clearError: true,
     );
 
+    String savedId = 'local-${DateTime.now().microsecondsSinceEpoch}';
     try {
-      _ref
-          .read(socketServiceProvider)
-          .sendFoodGroceryChatMessage(deliveryId, message);
-    } catch (_) {}
+      final res = await _ref
+          .read(foodGroceryDriverDatasourceProvider)
+          .sendChatMessage(deliveryId, message);
+      if (res['id'] != null) {
+        savedId = res['id'].toString();
+      }
+    } catch (_) {
+      try {
+        _ref
+            .read(socketServiceProvider)
+            .sendFoodGroceryChatMessage(deliveryId, message);
+      } catch (_) {}
+    }
 
     final localMessage = DeliveryChatMessage(
-      id: 'local-${DateTime.now().microsecondsSinceEpoch}',
+      id: savedId,
       deliveryId: deliveryId,
       message: message,
       sentByPartner: true,
@@ -138,6 +203,7 @@ class DeliveryChatNotifier extends StateNotifier<DeliveryChatState> {
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
     _socketSub?.cancel();
     super.dispose();
   }

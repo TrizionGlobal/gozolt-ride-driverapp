@@ -260,6 +260,10 @@ class IncomingDeliveryRequestNotifier
         return false;
       }
 
+      _ref.read(socketServiceProvider).joinFoodGroceryOrder(
+            deliveryJob.deliveryId,
+          );
+
       onAccepted(deliveryJob);
 
       state = state.copyWith(

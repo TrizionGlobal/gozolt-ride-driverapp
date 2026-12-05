@@ -5,12 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/network/socket_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../driver/presentation/providers/location_provider.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
+import '../../data/datasources/food_grocery_remote_datasource.dart';
+import '../../domain/models/delivery_job_stage.dart';
 import '../providers/food_grocery_delivery_session_provider.dart';
 import '../../../ride/presentation/widgets/contact_actions_row.dart';
+import '../widgets/delivery_map_icons.dart';
 import 'delivery_chat_screen.dart';
 
 class NavigateToCustomerScreen extends ConsumerStatefulWidget {
@@ -35,6 +39,54 @@ class NavigateToCustomerScreen extends ConsumerStatefulWidget {
 class _NavigateToCustomerScreenState
     extends ConsumerState<NavigateToCustomerScreen> {
   GoogleMapController? _mapController;
+  BitmapDescriptor? _navigatorIcon;
+  bool _isArriving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMapIcons();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final job = ref
+          .read(foodGroceryDeliverySessionProvider(widget.serviceType))
+          .activeJob;
+      if (job != null) {
+        ref.read(socketServiceProvider).joinFoodGroceryOrder(job.deliveryId);
+        if (job.stage == DeliveryJobStage.pickedUp) {
+          try {
+            await ref
+                .read(foodGroceryDriverDatasourceProvider)
+                .startDelivery(job.deliveryId);
+            if (mounted) {
+              ref
+                  .read(foodGroceryDeliverySessionProvider(widget.serviceType)
+                      .notifier)
+                  .updateStage(DeliveryJobStage.navigatingToCustomer);
+            }
+          } catch (_) {}
+        }
+      }
+    });
+  }
+
+  Future<void> _handleArrivedAtCustomer(String deliveryId) async {
+    if (_isArriving) return;
+    setState(() => _isArriving = true);
+    try {
+      await ref
+          .read(foodGroceryDriverDatasourceProvider)
+          .arriveCustomer(deliveryId);
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _isArriving = false);
+    widget.onArrivedAtCustomer();
+  }
+
+  Future<void> _loadMapIcons() async {
+    final icon = await loadFoodGroceryNavigatorIcon();
+    if (!mounted) return;
+    setState(() => _navigatorIcon = icon);
+  }
 
   static const String _darkMapStyle = '''
 [
@@ -206,7 +258,7 @@ class _NavigateToCustomerScreenState
           snippet: job.deliveryAddress,
         ),
         icon: BitmapDescriptor.defaultMarkerWithHue(
-          BitmapDescriptor.hueYellow,
+          BitmapDescriptor.hueGreen,
         ),
       ),
       if (driverLocation != null)
@@ -216,9 +268,12 @@ class _NavigateToCustomerScreenState
           infoWindow: const InfoWindow(
             title: 'Your location',
           ),
-          icon: BitmapDescriptor.defaultMarkerWithHue(
-            BitmapDescriptor.hueAzure,
-          ),
+          anchor: const Offset(0.5, 0.5),
+          flat: true,
+          icon: _navigatorIcon ??
+              BitmapDescriptor.defaultMarkerWithHue(
+                BitmapDescriptor.hueAzure,
+              ),
         ),
     };
 
@@ -381,12 +436,25 @@ class _NavigateToCustomerScreenState
           child: SizedBox(
             height: 50,
             child: ElevatedButton.icon(
-              onPressed: widget.onArrivedAtCustomer,
-              icon: const Icon(
-                Icons.location_on_outlined,
-                size: 20,
+              onPressed: _isArriving
+                  ? null
+                  : () => _handleArrivedAtCustomer(job.deliveryId),
+              icon: _isArriving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Color(0xFF04213C),
+                      ),
+                    )
+                  : const Icon(
+                      Icons.location_on_outlined,
+                      size: 20,
+                    ),
+              label: Text(
+                _isArriving ? 'Updating status...' : 'Arrived at customer',
               ),
-              label: const Text('Arrived at customer'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryGold,
                 foregroundColor: const Color(0xFF04213C),

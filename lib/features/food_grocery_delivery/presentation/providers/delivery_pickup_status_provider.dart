@@ -4,19 +4,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/socket_service.dart';
 import '../../data/datasources/food_grocery_remote_datasource.dart';
 import 'food_grocery_delivery_session_provider.dart';
+import 'food_grocery_delivery_home_provider.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
+import '../../../partner_services/presentation/providers/partner_availability_provider.dart';
+import '../../domain/models/delivery_job_stage.dart';
 import '../../domain/models/delivery_pickup_status.dart';
 
 class DeliveryPickupStatusState {
   const DeliveryPickupStatusState({
     required this.serviceType,
     required this.status,
+    this.pickupPin,
     this.isRefreshing = false,
     this.errorMessage,
   });
 
   final PartnerServiceType serviceType;
   final DeliveryPickupStatus status;
+  final String? pickupPin;
   final bool isRefreshing;
   final String? errorMessage;
 
@@ -46,6 +51,7 @@ class DeliveryPickupStatusState {
 
   DeliveryPickupStatusState copyWith({
     DeliveryPickupStatus? status,
+    String? pickupPin,
     bool? isRefreshing,
     String? errorMessage,
     bool clearError = false,
@@ -53,6 +59,7 @@ class DeliveryPickupStatusState {
     return DeliveryPickupStatusState(
       serviceType: serviceType,
       status: status ?? this.status,
+      pickupPin: pickupPin ?? this.pickupPin,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
     );
@@ -63,6 +70,7 @@ class DeliveryPickupStatusNotifier
     extends StateNotifier<DeliveryPickupStatusState> {
   final Ref _ref;
   StreamSubscription? _socketSub;
+  StreamSubscription? _orderStatusSub;
 
   DeliveryPickupStatusNotifier(
     PartnerServiceType serviceType,
@@ -77,6 +85,17 @@ class DeliveryPickupStatusNotifier
         ) {
     _socketSub = _ref.read(socketServiceProvider).onFoodGroceryPickupStatus.listen((data) {
       final statusStr = data['pickupStatus']?.toString() ?? data['status']?.toString();
+      if (statusStr != null) {
+        _mapAndSetStatus(statusStr);
+      }
+    });
+    _orderStatusSub = _ref.read(socketServiceProvider).onFoodGroceryOrderStatus.listen((data) {
+      final activeJob = _ref.read(foodGroceryDeliverySessionProvider(state.serviceType)).activeJob;
+      final eventOrderId = data['orderId']?.toString();
+      if (activeJob != null && eventOrderId != null && eventOrderId != activeJob.deliveryId) {
+        return;
+      }
+      final statusStr = data['status']?.toString() ?? data['pickupStatus']?.toString();
       if (statusStr != null) {
         _mapAndSetStatus(statusStr);
       }
@@ -97,11 +116,40 @@ class DeliveryPickupStatusNotifier
       case 'READY_FOR_PICKUP':
         updateStatusFromApi(DeliveryPickupStatus.readyForPickup);
         break;
+      case 'PICKED_UP':
+        updateStatusFromApi(DeliveryPickupStatus.readyForPickup);
+        _ref
+            .read(foodGroceryDeliverySessionProvider(state.serviceType).notifier)
+            .updateStage(DeliveryJobStage.pickedUp);
+        _ref
+            .read(foodGroceryDeliveryHomeProvider(state.serviceType).notifier)
+            .updateActiveDeliveryStage(DeliveryJobStage.pickedUp);
+        break;
+      case 'ON_THE_WAY':
+        _ref
+            .read(foodGroceryDeliverySessionProvider(state.serviceType).notifier)
+            .updateStage(DeliveryJobStage.navigatingToCustomer);
+        _ref
+            .read(foodGroceryDeliveryHomeProvider(state.serviceType).notifier)
+            .updateActiveDeliveryStage(DeliveryJobStage.navigatingToCustomer);
+        break;
+      case 'CANCELLED':
+        final activeJob = _ref.read(foodGroceryDeliverySessionProvider(state.serviceType)).activeJob;
+        if (activeJob != null) {
+          _ref.read(partnerAvailabilityProvider.notifier).completeActiveWork(
+                service: state.serviceType,
+                workId: activeJob.deliveryId,
+              );
+        }
+        _ref.read(foodGroceryDeliverySessionProvider(state.serviceType).notifier).clearActiveJob();
+        _ref.read(foodGroceryDeliveryHomeProvider(state.serviceType).notifier).clearActiveDelivery();
+        setError('This order was cancelled.');
+        break;
     }
   }
 
   Future<void> refreshStatus() async {
-    if (state.isRefreshing || state.isReadyForPickup) {
+    if (state.isRefreshing) {
       return;
     }
 
@@ -117,6 +165,10 @@ class DeliveryPickupStatusNotifier
         final ds = _ref.read(foodGroceryDriverDatasourceProvider);
         final res = await ds.getPickupStatus(jobId);
         final statusStr = res['pickupStatus']?.toString() ?? res['status']?.toString();
+        final pin = res['pickupPin']?.toString() ?? res['demoPickupPin']?.toString();
+        if (pin != null && pin.isNotEmpty) {
+          state = state.copyWith(pickupPin: pin);
+        }
         if (statusStr != null) {
           _mapAndSetStatus(statusStr);
           state = state.copyWith(isRefreshing: false);
@@ -154,6 +206,7 @@ class DeliveryPickupStatusNotifier
   @override
   void dispose() {
     _socketSub?.cancel();
+    _orderStatusSub?.cancel();
     super.dispose();
   }
 

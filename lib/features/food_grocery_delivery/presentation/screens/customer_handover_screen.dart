@@ -350,14 +350,6 @@ class _PinVerificationPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Temporary testing PIN: 1357',
-            style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.primaryGold,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
             '$remainingAttempts verification attempts available',
             style: AppTextStyles.bodySmall.copyWith(
               color: isDark

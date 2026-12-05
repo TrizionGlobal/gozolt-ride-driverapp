@@ -66,6 +66,13 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
               ),
             );
         }
+        if (next.shouldAutoResumeDelivery &&
+            !(prev?.shouldAutoResumeDelivery ?? false)) {
+          ref
+              .read(foodGroceryDeliveryHomeProvider(serviceType).notifier)
+              .clearAutoResumeDelivery();
+          onContinueDelivery?.call();
+        }
         if (next.pendingIncomingOffer != null &&
             prev?.pendingIncomingOffer != next.pendingIncomingOffer) {
           ref
@@ -98,12 +105,8 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
       partnerAvailabilityProvider,
     );
 
-    final isServiceOnline = availabilityState.isServiceOnline(
-      serviceType,
-    );
-
-    final showIndividualAvailability =
-        availabilityState.showIndividualAvailabilityControls;
+    final isServiceOnline =
+        homeState.isOnline || availabilityState.isServiceOnline(serviceType);
 
     final backgroundColor =
         isDark ? AppColors.backgroundDarker : AppColors.backgroundLight;
@@ -221,8 +224,7 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
             ],
-            if (showIndividualAvailability) ...[
-              _AvailabilityCard(
+            _AvailabilityCard(
                 isDark: isDark,
                 isOnline: homeState.isOnline,
                 isUpdating: availabilityState.isUpdating ||
@@ -283,8 +285,7 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
                   }
                 },
               ),
-              const SizedBox(height: 16),
-            ],
+            const SizedBox(height: 16),
             if (!homeState.isOnline && homeState.isSelfiePending) ...[
               Container(
                 padding: const EdgeInsets.all(14),
