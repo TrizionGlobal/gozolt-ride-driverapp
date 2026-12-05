@@ -82,6 +82,20 @@ class _NavigateToCustomerScreenState
     widget.onArrivedAtCustomer();
   }
 
+  Future<void> _focusOnDriverLocation(
+    LatLng? driverLocation,
+    LatLng fallbackLocation,
+  ) async {
+    final controller = _mapController;
+    if (controller == null) return;
+    final target = driverLocation ?? fallbackLocation;
+    await controller.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(target: target, zoom: 16),
+      ),
+    );
+  }
+
   Future<void> _loadMapIcons() async {
     final icon = await loadFoodGroceryNavigatorIcon();
     if (!mounted) return;
@@ -329,19 +343,22 @@ class _NavigateToCustomerScreenState
       body: Column(
         children: [
           Expanded(
-            child: GoogleMap(
-              style: isDark ? _darkMapStyle : null,
-              initialCameraPosition: CameraPosition(
-                target: customerLocation,
-                zoom: 14.5,
-              ),
-              markers: markers,
-              polylines: polylines,
-              compassEnabled: true,
-              zoomControlsEnabled: false,
-              mapToolbarEnabled: false,
-              myLocationButtonEnabled: false,
-              onMapCreated: (controller) async {
+            child: Stack(
+              children: [
+                GoogleMap(
+                  style: isDark ? _darkMapStyle : null,
+                  initialCameraPosition: CameraPosition(
+                    target: customerLocation,
+                    zoom: 14.5,
+                  ),
+                  markers: markers,
+                  polylines: polylines,
+                  compassEnabled: true,
+                  zoomControlsEnabled: false,
+                  mapToolbarEnabled: false,
+                  myLocationEnabled: driverLocation != null,
+                  myLocationButtonEnabled: false,
+                  onMapCreated: (controller) async {
                 _mapController = controller;
 
                 if (driverLocation != null) {
@@ -389,6 +406,33 @@ class _NavigateToCustomerScreenState
                   );
                 }
               },
+                ),
+                Positioned(
+                  right: 16,
+                  bottom: 16,
+                  child: Material(
+                    color: isDark ? AppColors.surfaceDark : Colors.white,
+                    elevation: 4,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => _focusOnDriverLocation(
+                        driverLocation,
+                        customerLocation,
+                      ),
+                      child: const SizedBox(
+                        width: 46,
+                        height: 46,
+                        child: Icon(
+                          Icons.my_location_rounded,
+                          size: 22,
+                          color: AppColors.primaryGold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           _CustomerInformationPanel(

@@ -130,18 +130,17 @@ class DeliveryChatNotifier extends StateNotifier<DeliveryChatState> {
     );
 
     String savedId = 'local-${DateTime.now().microsecondsSinceEpoch}';
-    try {
-      final res = await _ref
-          .read(foodGroceryDriverDatasourceProvider)
-          .sendChatMessage(deliveryId, message);
-      if (res['id'] != null) {
-        savedId = res['id'].toString();
-      }
-    } catch (_) {
+    final socketService = _ref.read(socketServiceProvider);
+    if (socketService.isConnected) {
+      socketService.sendFoodGroceryChatMessage(deliveryId, message);
+    } else {
       try {
-        _ref
-            .read(socketServiceProvider)
-            .sendFoodGroceryChatMessage(deliveryId, message);
+        final res = await _ref
+            .read(foodGroceryDriverDatasourceProvider)
+            .sendChatMessage(deliveryId, message);
+        if (res['id'] != null) {
+          savedId = res['id'].toString();
+        }
       } catch (_) {}
     }
 

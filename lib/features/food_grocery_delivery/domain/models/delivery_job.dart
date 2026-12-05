@@ -19,6 +19,7 @@ class DeliveryJob {
     required this.deliveryLatitude,
     required this.deliveryLongitude,
     required this.stage,
+    this.businessImageUrl,
     this.businessPhone,
     this.customerPhone,
     this.deliveryInstructions,
@@ -40,6 +41,7 @@ class DeliveryJob {
   final PartnerServiceType serviceType;
 
   final String businessName;
+  final String? businessImageUrl;
   final String pickupAddress;
   final String? businessPhone;
 
@@ -96,6 +98,7 @@ class DeliveryJob {
       orderId: orderId,
       serviceType: serviceType,
       businessName: businessName,
+      businessImageUrl: businessImageUrl,
       pickupAddress: pickupAddress,
       businessPhone: businessPhone,
       customerName: customerName,
@@ -152,6 +155,8 @@ class DeliveryJob {
       businessName: map['businessName']?.toString() ??
           map['business']?['name']?.toString() ??
           'Partner Store',
+      businessImageUrl: map['businessImageUrl']?.toString() ??
+          map['business']?['imageUrl']?.toString(),
       pickupAddress: map['pickupAddress']?.toString() ??
           map['pickupArea']?.toString() ??
           map['business']?['address']?.toString() ??
