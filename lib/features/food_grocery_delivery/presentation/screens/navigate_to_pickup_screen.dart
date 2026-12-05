@@ -5,11 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/network/socket_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../driver/presentation/providers/location_provider.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
+import '../providers/delivery_chat_provider.dart';
+import '../providers/food_grocery_delivery_home_provider.dart';
 import '../providers/food_grocery_delivery_session_provider.dart';
+import '../widgets/delivery_map_icons.dart';
+import 'delivery_chat_screen.dart';
 
 class NavigateToPickupScreen extends ConsumerStatefulWidget {
   const NavigateToPickupScreen({
@@ -33,6 +38,49 @@ class NavigateToPickupScreen extends ConsumerStatefulWidget {
 class _NavigateToPickupScreenState
     extends ConsumerState<NavigateToPickupScreen> {
   GoogleMapController? _mapController;
+  BitmapDescriptor? _navigatorIcon;
+  BitmapDescriptor? _supplierIcon;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMapIcons();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final job = ref
+          .read(foodGroceryDeliverySessionProvider(widget.serviceType))
+          .activeJob;
+      if (job != null) {
+        ref.read(socketServiceProvider).joinFoodGroceryOrder(job.deliveryId);
+      } else {
+        ref
+            .read(foodGroceryDeliveryHomeProvider(widget.serviceType).notifier)
+            .loadSummary();
+      }
+    });
+  }
+
+  Future<void> _focusOnDriverLocation(
+    LatLng? driverLocation,
+    LatLng fallbackLocation,
+  ) async {
+    final target = driverLocation ?? fallbackLocation;
+    await _mapController?.animateCamera(
+      CameraUpdate.newLatLngZoom(target, 16.0),
+    );
+  }
+
+  Future<void> _loadMapIcons() async {
+    final isStore = widget.serviceType == PartnerServiceType.groceryDelivery;
+    final results = await Future.wait([
+      loadFoodGroceryNavigatorIcon(),
+      loadSupplierPinIcon(isStore: isStore),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _navigatorIcon = results[0];
+      _supplierIcon = results[1];
+    });
+  }
 
   static const String _darkMapStyle = '''
 [
@@ -195,6 +243,12 @@ class _NavigateToPickupScreenState
             position.longitude,
           );
 
+    final hasCustomerLocation =
+        job.deliveryLatitude != 0 && job.deliveryLongitude != 0;
+    final customerLocation = hasCustomerLocation
+        ? LatLng(job.deliveryLatitude, job.deliveryLongitude)
+        : null;
+
     final markers = <Marker>{
       Marker(
         markerId: const MarkerId('pickup'),
@@ -203,10 +257,23 @@ class _NavigateToPickupScreenState
           title: job.businessName,
           snippet: job.pickupAddress,
         ),
-        icon: BitmapDescriptor.defaultMarkerWithHue(
-          BitmapDescriptor.hueYellow,
-        ),
+        icon: _supplierIcon ??
+            BitmapDescriptor.defaultMarkerWithHue(
+              BitmapDescriptor.hueYellow,
+            ),
       ),
+      if (customerLocation != null)
+        Marker(
+          markerId: const MarkerId('customer'),
+          position: customerLocation,
+          infoWindow: InfoWindow(
+            title: job.customerName,
+            snippet: job.deliveryAddress,
+          ),
+          icon: BitmapDescriptor.defaultMarkerWithHue(
+            BitmapDescriptor.hueGreen,
+          ),
+        ),
       if (driverLocation != null)
         Marker(
           markerId: const MarkerId('driver'),
@@ -214,9 +281,12 @@ class _NavigateToPickupScreenState
           infoWindow: const InfoWindow(
             title: 'Your location',
           ),
-          icon: BitmapDescriptor.defaultMarkerWithHue(
-            BitmapDescriptor.hueAzure,
-          ),
+          anchor: const Offset(0.5, 0.5),
+          flat: true,
+          icon: _navigatorIcon ??
+              BitmapDescriptor.defaultMarkerWithHue(
+                BitmapDescriptor.hueAzure,
+              ),
         ),
     };
 
@@ -232,6 +302,19 @@ class _NavigateToPickupScreenState
           ],
           color: AppColors.primaryGold,
           width: 5,
+        ),
+      if (customerLocation != null)
+        Polyline(
+          polylineId: const PolylineId(
+            'pickup-to-customer-route',
+          ),
+          points: [
+            pickupLocation,
+            customerLocation,
+          ],
+          color: AppColors.primaryGold.withValues(alpha: 0.45),
+          width: 3,
+          patterns: [PatternItem.dash(18), PatternItem.gap(10)],
         ),
     };
 
@@ -272,79 +355,130 @@ class _NavigateToPickupScreenState
       body: Column(
         children: [
           Expanded(
-            child: GoogleMap(
-              style: isDark ? _darkMapStyle : null,
-              initialCameraPosition: CameraPosition(
-                target: pickupLocation,
-                zoom: 14.5,
-              ),
-              markers: markers,
-              polylines: polylines,
-              compassEnabled: true,
-              zoomControlsEnabled: false,
-              mapToolbarEnabled: false,
-              myLocationButtonEnabled: false,
-              onMapCreated: (controller) async {
-                _mapController = controller;
+            child: Stack(
+              children: [
+                GoogleMap(
+                  style: isDark ? _darkMapStyle : null,
+                  initialCameraPosition: CameraPosition(
+                    target: pickupLocation,
+                    zoom: 14.5,
+                  ),
+                  markers: markers,
+                  polylines: polylines,
+                  compassEnabled: true,
+                  zoomControlsEnabled: false,
+                  mapToolbarEnabled: false,
+                  myLocationEnabled: driverLocation != null,
+                  myLocationButtonEnabled: false,
+                  onMapCreated: (controller) async {
+                    _mapController = controller;
 
-                if (driverLocation != null) {
-                  await Future<void>.delayed(
-                    const Duration(milliseconds: 300),
-                  );
+                    if (driverLocation != null) {
+                      await Future<void>.delayed(
+                        const Duration(milliseconds: 300),
+                      );
 
-                  if (!mounted) {
-                    return;
-                  }
+                      if (!mounted) {
+                        return;
+                      }
 
-                  final southwest = LatLng(
-                    driverLocation.latitude < pickupLocation.latitude
-                        ? driverLocation.latitude
-                        : pickupLocation.latitude,
-                    driverLocation.longitude < pickupLocation.longitude
-                        ? driverLocation.longitude
-                        : pickupLocation.longitude,
-                  );
+                      final southwest = LatLng(
+                        driverLocation.latitude < pickupLocation.latitude
+                            ? driverLocation.latitude
+                            : pickupLocation.latitude,
+                        driverLocation.longitude < pickupLocation.longitude
+                            ? driverLocation.longitude
+                            : pickupLocation.longitude,
+                      );
 
-                  final northeast = LatLng(
-                    driverLocation.latitude > pickupLocation.latitude
-                        ? driverLocation.latitude
-                        : pickupLocation.latitude,
-                    driverLocation.longitude > pickupLocation.longitude
-                        ? driverLocation.longitude
-                        : pickupLocation.longitude,
-                  );
+                      final northeast = LatLng(
+                        driverLocation.latitude > pickupLocation.latitude
+                            ? driverLocation.latitude
+                            : pickupLocation.latitude,
+                        driverLocation.longitude > pickupLocation.longitude
+                            ? driverLocation.longitude
+                            : pickupLocation.longitude,
+                      );
 
-                  final hasSpan =
-                      (southwest.latitude - northeast.latitude).abs() > 0.0001 ||
-                          (southwest.longitude - northeast.longitude).abs() >
-                              0.0001;
+                      final hasSpan =
+                          (southwest.latitude - northeast.latitude).abs() >
+                                  0.0001 ||
+                              (southwest.longitude - northeast.longitude)
+                                      .abs() >
+                                  0.0001;
 
-                  await controller.animateCamera(
-                    hasSpan
-                        ? CameraUpdate.newLatLngBounds(
-                            LatLngBounds(
-                              southwest: southwest,
-                              northeast: northeast,
-                            ),
-                            64,
-                          )
-                        : CameraUpdate.newLatLngZoom(pickupLocation, 15.5),
-                  );
-                }
-              },
+                      await controller.animateCamera(
+                        hasSpan
+                            ? CameraUpdate.newLatLngBounds(
+                                LatLngBounds(
+                                  southwest: southwest,
+                                  northeast: northeast,
+                                ),
+                                64,
+                              )
+                            : CameraUpdate.newLatLngZoom(pickupLocation, 15.5),
+                      );
+                    }
+                  },
+                ),
+                Positioned(
+                  right: 16,
+                  bottom: 16,
+                  child: Material(
+                    color: isDark ? AppColors.surfaceDark : Colors.white,
+                    elevation: 4,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => _focusOnDriverLocation(
+                        driverLocation,
+                        pickupLocation,
+                      ),
+                      child: const SizedBox(
+                        width: 46,
+                        height: 46,
+                        child: Icon(
+                          Icons.my_location_rounded,
+                          color: AppColors.primaryGold,
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           _PickupInformationPanel(
             isDark: isDark,
+            orderId: job.orderId,
             businessTypeLabel: job.businessTypeLabel,
+            isStore: job.isGroceryDelivery,
             businessName: job.businessName,
+            businessImageUrl: job.businessImageUrl,
             pickupAddress: job.pickupAddress,
+            packageLabel: job.packageLabel,
+            estimatedEarning: job.estimatedEarning,
+            unreadChatCount: ref.watch(
+              deliveryChatProvider(job.deliveryId).select((s) => s.unreadCount),
+            ),
             onCall: job.businessPhone == null
                 ? null
                 : () => _callBusiness(
                       job.businessPhone!,
                     ),
+            onChat: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => DeliveryChatScreen(
+                    deliveryId: job.deliveryId,
+                    customerName: job.customerName,
+                  ),
+                ),
+              );
+            },
             onOpenNavigation: () {
+              _focusOnDriverLocation(pickupLocation, pickupLocation);
               _openExternalNavigation(
                 job.pickupLatitude,
                 job.pickupLongitude,
@@ -395,85 +529,202 @@ class _NavigateToPickupScreenState
 class _PickupInformationPanel extends StatelessWidget {
   const _PickupInformationPanel({
     required this.isDark,
+    required this.orderId,
     required this.businessTypeLabel,
+    required this.isStore,
     required this.businessName,
+    required this.businessImageUrl,
     required this.pickupAddress,
+    required this.packageLabel,
+    required this.estimatedEarning,
+    required this.unreadChatCount,
     required this.onCall,
+    required this.onChat,
     required this.onOpenNavigation,
   });
 
   final bool isDark;
+  final String orderId;
   final String businessTypeLabel;
+  final bool isStore;
   final String businessName;
+  final String? businessImageUrl;
   final String pickupAddress;
+  final String packageLabel;
+  final double estimatedEarning;
+  final int unreadChatCount;
   final VoidCallback? onCall;
+  final VoidCallback onChat;
   final VoidCallback onOpenNavigation;
 
   @override
   Widget build(BuildContext context) {
+    final hasImage =
+        businessImageUrl != null && businessImageUrl!.trim().isNotEmpty;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(
         16,
-        14,
+        10,
         16,
-        15,
+        14,
       ),
       decoration: BoxDecoration(
         color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
         borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(22),
+          top: Radius.circular(24),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            businessTypeLabel,
-            style: AppTextStyles.labelMedium.copyWith(
-              color: AppColors.primaryGold,
-              fontWeight: FontWeight.w700,
+          Center(
+            child: Container(
+              width: 38,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.18)
+                    : Colors.black.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            businessName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.titleMedium.copyWith(
-              color:
-                  isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryGold.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  orderId.isNotEmpty ? orderId : businessTypeLabel,
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: AppColors.primaryGold,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                packageLabel,
+                style: AppTextStyles.labelSmall.copyWith(
+                  color: isDark
+                      ? AppColors.textSecondary
+                      : AppColors.textSecondaryLight,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '+€${estimatedEarning.toStringAsFixed(2)}',
+                style: AppTextStyles.titleSmall.copyWith(
+                  color: AppColors.success,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 5),
-          Text(
-            pickupAddress,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.bodySmall.copyWith(
-              color: isDark
-                  ? AppColors.textSecondary
-                  : AppColors.textSecondaryLight,
-              height: 1.35,
-            ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: hasImage
+                    ? Image.network(
+                        businessImageUrl!,
+                        width: 56,
+                        height: 56,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => _FallbackBusinessAvatar(
+                          isStore: isStore,
+                        ),
+                      )
+                    : _FallbackBusinessAvatar(isStore: isStore),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      businessTypeLabel.toUpperCase(),
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.primaryGold,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      businessName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.titleMedium.copyWith(
+                        color: isDark
+                            ? AppColors.textPrimary
+                            : AppColors.textPrimaryLight,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 14,
+                          color: isDark
+                              ? AppColors.textSecondary
+                              : AppColors.textSecondaryLight,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            pickupAddress,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: isDark
+                                  ? AppColors.textSecondary
+                                  : AppColors.textSecondaryLight,
+                              height: 1.3,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 13),
+          const SizedBox(height: 14),
           Row(
             children: [
               if (onCall != null) ...[
                 Expanded(
                   child: SizedBox(
                     height: 44,
-                    child: OutlinedButton.icon(
+                    child: OutlinedButton(
                       onPressed: onCall,
-                      icon: const Icon(
-                        Icons.call_outlined,
-                        size: 19,
-                      ),
-                      label: const Text('Call'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primaryGold,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
                         side: const BorderSide(
                           color: AppColors.primaryGold,
                         ),
@@ -481,29 +732,118 @@ class _PickupInformationPanel extends StatelessWidget {
                           borderRadius: BorderRadius.circular(13),
                         ),
                       ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.call_outlined, size: 17),
+                            const SizedBox(width: 5),
+                            Text(isStore ? 'Call Store' : 'Call Restaurant'),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
               ],
               Expanded(
-                flex: 2,
                 child: SizedBox(
                   height: 44,
-                  child: OutlinedButton.icon(
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      SizedBox.expand(
+                        child: OutlinedButton(
+                          onPressed: onChat,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.primaryGold,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            side: const BorderSide(
+                              color: AppColors.primaryGold,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                          ),
+                          child: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.chat_bubble_outline_rounded,
+                                  size: 17,
+                                ),
+                                SizedBox(width: 5),
+                                Text('Chat'),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (unreadChatCount > 0)
+                        Positioned(
+                          top: -5,
+                          right: -4,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.error,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: isDark
+                                    ? AppColors.surfaceDark
+                                    : AppColors.surfaceLight,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Text(
+                              unreadChatCount > 9
+                                  ? '9+'
+                                  : '$unreadChatCount',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                height: 1.1,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: OutlinedButton(
                     onPressed: onOpenNavigation,
-                    icon: const Icon(
-                      Icons.navigation_rounded,
-                      size: 19,
-                    ),
-                    label: const Text('Open navigation'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.primaryGold,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
                       side: const BorderSide(
                         color: AppColors.primaryGold,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(13),
+                      ),
+                    ),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.navigation_rounded, size: 17),
+                          SizedBox(width: 5),
+                          Text('Navigate'),
+                        ],
                       ),
                     ),
                   ),
@@ -512,6 +852,29 @@ class _PickupInformationPanel extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _FallbackBusinessAvatar extends StatelessWidget {
+  const _FallbackBusinessAvatar({required this.isStore});
+
+  final bool isStore;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        color: AppColors.primaryGold.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Icon(
+        isStore ? Icons.storefront_rounded : Icons.restaurant_rounded,
+        color: AppColors.primaryGold,
+        size: 28,
       ),
     );
   }

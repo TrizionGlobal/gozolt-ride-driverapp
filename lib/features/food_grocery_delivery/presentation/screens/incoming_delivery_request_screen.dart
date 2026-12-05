@@ -110,7 +110,9 @@ class IncomingDeliveryRequestScreen extends ConsumerWidget {
           elevation: 0,
           centerTitle: true,
           title: Text(
-            'New delivery request',
+            request.isFoodDelivery
+                ? 'New Food Delivery'
+                : 'New Grocery Delivery',
             style: AppTextStyles.titleLarge.copyWith(
               color:
                   isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,

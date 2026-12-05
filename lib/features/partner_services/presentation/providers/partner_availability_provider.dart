@@ -259,6 +259,20 @@ class PartnerAvailabilityNotifier
     );
   }
 
+  void syncOnlineServices({
+    required bool isOnline,
+    required Set<PartnerServiceType> onlineServices,
+  }) {
+    final resolvedServices = isOnline
+        ? Set<PartnerServiceType>.unmodifiable(onlineServices)
+        : const <PartnerServiceType>{};
+    state = state.copyWith(
+      allServicesOnline: false,
+      onlineServices: resolvedServices,
+      clearError: true,
+    );
+  }
+
   void clearError() {
     state = state.copyWith(
       clearError: true,

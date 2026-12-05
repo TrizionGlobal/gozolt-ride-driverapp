@@ -19,7 +19,9 @@ class DeliveryJob {
     required this.deliveryLatitude,
     required this.deliveryLongitude,
     required this.stage,
+    this.businessImageUrl,
     this.businessPhone,
+    this.customerImageUrl,
     this.customerPhone,
     this.deliveryInstructions,
     this.specialHandlingNote,
@@ -40,10 +42,12 @@ class DeliveryJob {
   final PartnerServiceType serviceType;
 
   final String businessName;
+  final String? businessImageUrl;
   final String pickupAddress;
   final String? businessPhone;
 
   final String customerName;
+  final String? customerImageUrl;
   final String? customerPhone;
   final String deliveryAddress;
   final String? deliveryInstructions;
@@ -96,9 +100,11 @@ class DeliveryJob {
       orderId: orderId,
       serviceType: serviceType,
       businessName: businessName,
+      businessImageUrl: businessImageUrl,
       pickupAddress: pickupAddress,
       businessPhone: businessPhone,
       customerName: customerName,
+      customerImageUrl: customerImageUrl,
       customerPhone: customerPhone,
       deliveryAddress: deliveryAddress,
       deliveryInstructions: deliveryInstructions ?? this.deliveryInstructions,
@@ -134,8 +140,10 @@ class DeliveryJob {
             0.0)
         : null;
 
+    final rawServiceType =
+        (map['serviceType'] ?? map['businessType'] ?? '').toString().toUpperCase();
     final serviceType =
-        map['serviceType']?.toString().contains('GROCERY') == true
+        rawServiceType.contains('GROCERY') || rawServiceType.contains('STORE')
             ? PartnerServiceType.groceryDelivery
             : PartnerServiceType.foodDelivery;
 
@@ -152,6 +160,8 @@ class DeliveryJob {
       businessName: map['businessName']?.toString() ??
           map['business']?['name']?.toString() ??
           'Partner Store',
+      businessImageUrl: map['businessImageUrl']?.toString() ??
+          map['business']?['imageUrl']?.toString(),
       pickupAddress: map['pickupAddress']?.toString() ??
           map['pickupArea']?.toString() ??
           map['business']?['address']?.toString() ??
@@ -161,6 +171,8 @@ class DeliveryJob {
       customerName: map['customerName']?.toString() ??
           map['user']?['firstName']?.toString() ??
           'Customer',
+      customerImageUrl: map['customerImageUrl']?.toString() ??
+          map['user']?['avatarUrl']?.toString(),
       customerPhone: map['customerPhone']?.toString() ??
           map['user']?['phone']?.toString(),
       deliveryAddress: map['deliveryAddress']?.toString() ??

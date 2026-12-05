@@ -17,6 +17,7 @@ final socketServiceProvider = Provider<SocketService>((ref) {
 class SocketService {
   io.Socket? _socket;
   String? _token;
+  String? _currentFoodGroceryOrderId;
 
   final _onRideRequestController = StreamController<Map<String, dynamic>>.broadcast();
   final _onRideStatusChangedController =
@@ -88,6 +89,12 @@ class SocketService {
 
     _socket!.onConnect((_) {
       _log('[DriverSocket] CONNECTED to /drivers namespace');
+      if (_currentFoodGroceryOrderId != null) {
+        _socket!.emit(
+          'food_grocery:join',
+          {'orderId': _currentFoodGroceryOrderId},
+        );
+      }
     });
 
     _socket!.onConnectError((error) {
@@ -224,6 +231,12 @@ class SocketService {
 
     _socket!.onReconnect((_) {
       _log('[DriverSocket] Reconnected to /drivers namespace');
+      if (_currentFoodGroceryOrderId != null) {
+        _socket!.emit(
+          'food_grocery:join',
+          {'orderId': _currentFoodGroceryOrderId},
+        );
+      }
     });
 
     _socket!.onReconnectAttempt((_) {
@@ -268,10 +281,14 @@ class SocketService {
   }
 
   void joinFoodGroceryOrder(String orderId) {
+    _currentFoodGroceryOrderId = orderId;
     _socket?.emit('food_grocery:join', {'orderId': orderId});
   }
 
   void leaveFoodGroceryOrder(String orderId) {
+    if (_currentFoodGroceryOrderId == orderId) {
+      _currentFoodGroceryOrderId = null;
+    }
     _socket?.emit('food_grocery:leave', {'orderId': orderId});
   }
 

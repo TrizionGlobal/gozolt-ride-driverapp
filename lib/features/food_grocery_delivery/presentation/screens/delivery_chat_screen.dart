@@ -32,9 +32,22 @@ class _DeliveryChatScreenState extends ConsumerState<DeliveryChatScreen> {
   final TextEditingController _messageController = TextEditingController();
 
   final ScrollController _scrollController = ScrollController();
+  DeliveryChatNotifier? _chatNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    _chatNotifier = ref.read(deliveryChatProvider(widget.deliveryId).notifier);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _chatNotifier?.markChatOpened();
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _chatNotifier?.markChatClosed();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();

@@ -1,13 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/network/socket_service.dart';
+import '../../../../core/routing/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
+import '../../domain/models/delivery_job_stage.dart';
 import '../providers/delivery_pickup_status_provider.dart';
 import '../providers/food_grocery_delivery_session_provider.dart';
+import 'delivery_chat_screen.dart';
 
-class PickupAtBusinessScreen extends ConsumerWidget {
+class PickupAtBusinessScreen extends ConsumerStatefulWidget {
   const PickupAtBusinessScreen({
     super.key,
     required this.serviceType,
@@ -20,15 +27,71 @@ class PickupAtBusinessScreen extends ConsumerWidget {
   final VoidCallback onVerifyPickup;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PickupAtBusinessScreen> createState() =>
+      _PickupAtBusinessScreenState();
+}
+
+class _PickupAtBusinessScreenState
+    extends ConsumerState<PickupAtBusinessScreen> {
+  Timer? _pollTimer;
+  bool _navigatedToCustomer = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final job = ref
+          .read(foodGroceryDeliverySessionProvider(widget.serviceType))
+          .activeJob;
+      if (job != null) {
+        ref.read(socketServiceProvider).joinFoodGroceryOrder(job.deliveryId);
+        ref
+            .read(deliveryPickupStatusProvider(widget.serviceType).notifier)
+            .refreshStatus();
+      }
+      _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+        if (!mounted) return;
+        ref
+            .read(deliveryPickupStatusProvider(widget.serviceType).notifier)
+            .refreshStatus();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    ref.listen<FoodGroceryDeliverySessionState>(
+      foodGroceryDeliverySessionProvider(widget.serviceType),
+      (_, next) {
+        if (_navigatedToCustomer || !mounted) return;
+        final stage = next.activeJob?.stage;
+        if (stage == DeliveryJobStage.pickedUp ||
+            stage == DeliveryJobStage.navigatingToCustomer) {
+          _navigatedToCustomer = true;
+          _pollTimer?.cancel();
+          context.go(
+            widget.serviceType == PartnerServiceType.foodDelivery
+                ? RouteNames.foodDeliveryNavigateToCustomer
+                : RouteNames.groceryDeliveryNavigateToCustomer,
+          );
+        }
+      },
+    );
+
     final session = ref.watch(
-      foodGroceryDeliverySessionProvider(serviceType),
+      foodGroceryDeliverySessionProvider(widget.serviceType),
     );
 
     final pickupState = ref.watch(
-      deliveryPickupStatusProvider(serviceType),
+      deliveryPickupStatusProvider(widget.serviceType),
     );
 
     final job = session.activeJob;
@@ -42,7 +105,7 @@ class PickupAtBusinessScreen extends ConsumerWidget {
         ),
         body: _MissingDeliveryView(
           isDark: isDark,
-          onBack: onBack,
+          onBack: widget.onBack,
         ),
       );
     }
@@ -54,6 +117,16 @@ class PickupAtBusinessScreen extends ConsumerWidget {
           isDark ? AppColors.backgroundSecondary : AppColors.backgroundLight,
       appBar: _buildAppBar(
         title: 'Pickup at $businessType',
+        onChat: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => DeliveryChatScreen(
+                deliveryId: job.deliveryId,
+                customerName: job.customerName,
+              ),
+            ),
+          );
+        },
       ),
       body: SafeArea(
         top: false,
@@ -72,6 +145,71 @@ class PickupAtBusinessScreen extends ConsumerWidget {
               statusDescription: pickupState.statusDescription,
               isReady: pickupState.isReadyForPickup,
             ),
+            if (pickupState.pickupPin != null &&
+                pickupState.pickupPin!.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryGold.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: AppColors.primaryGold.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryGold.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.key_rounded,
+                        color: AppColors.primaryGold,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Pickup OTP / PIN',
+                            style: AppTextStyles.labelMedium.copyWith(
+                              color: isDark
+                                  ? AppColors.textPrimary
+                                  : AppColors.textPrimaryLight,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Share this PIN with ${businessType.toLowerCase()} staff to hand over the order',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: isDark
+                                  ? AppColors.textSecondary
+                                  : AppColors.textSecondaryLight,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      pickupState.pickupPin!,
+                      style: AppTextStyles.headlineSmall.copyWith(
+                        color: AppColors.primaryGold,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             _InformationCard(
               isDark: isDark,
@@ -185,34 +323,14 @@ class PickupAtBusinessScreen extends ConsumerWidget {
           ),
           child: SizedBox(
             height: 50,
-            child: pickupState.isReadyForPickup
-                ? ElevatedButton.icon(
-                    onPressed: onVerifyPickup,
-                    icon: const Icon(
-                      Icons.qr_code_scanner_rounded,
-                      size: 20,
-                    ),
-                    label: const Text('Verify pickup'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryGold,
-                      foregroundColor: const Color(0xFF04213C),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      textStyle: AppTextStyles.labelLarge.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  )
-                : TextButton.icon(
+            child: TextButton.icon(
                     onPressed: pickupState.isRefreshing
                         ? null
                         : () {
                             ref
                                 .read(
                                   deliveryPickupStatusProvider(
-                                    serviceType,
+                                    widget.serviceType,
                                   ).notifier,
                                 )
                                 .refreshStatus();
@@ -253,13 +371,14 @@ class PickupAtBusinessScreen extends ConsumerWidget {
 
   AppBar _buildAppBar({
     required String title,
+    VoidCallback? onChat,
   }) {
     return AppBar(
       backgroundColor: AppColors.primaryGold,
       foregroundColor: const Color(0xFF04213C),
       elevation: 0,
       leading: IconButton(
-        onPressed: onBack,
+        onPressed: widget.onBack,
         icon: const Icon(
           Icons.arrow_back_rounded,
         ),
@@ -272,8 +391,14 @@ class PickupAtBusinessScreen extends ConsumerWidget {
         ),
       ),
       actions: [
+        if (onChat != null)
+          IconButton(
+            onPressed: onChat,
+            tooltip: 'Message customer',
+            icon: const Icon(Icons.chat_bubble_outline_rounded),
+          ),
         IconButton(
-          onPressed: onBack,
+          onPressed: widget.onBack,
           tooltip: 'View map location',
           icon: const Icon(Icons.map_outlined),
         ),

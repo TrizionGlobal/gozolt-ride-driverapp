@@ -100,6 +100,20 @@ class FoodGroceryDriverDatasource {
     return [];
   }
 
+  Future<Map<String, dynamic>> sendChatMessage(
+    String orderId,
+    String message,
+  ) async {
+    final res = await _dio.post(
+      ApiConstants.foodGroceryOrderMessages(orderId),
+      data: {'message': message},
+    );
+    final raw = _unwrap(res.data);
+    if (raw is Map<String, dynamic>) return raw;
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return {};
+  }
+
   Future<List<Map<String, dynamic>>> getDeliveryHistory({
     int page = 1,
     int limit = 30,

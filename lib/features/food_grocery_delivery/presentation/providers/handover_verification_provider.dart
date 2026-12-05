@@ -141,7 +141,10 @@ class HandoverVerificationNotifier
       if (jobId.isNotEmpty) {
         final ds = _ref.read(foodGroceryDriverDatasourceProvider);
         final res = await ds.verifyHandoverPin(jobId, state.enteredPin);
-        if (res['verified'] == true || res['valid'] == true || res['success'] == true) {
+        if (res['verified'] == true ||
+            res['completed'] == true ||
+            res['valid'] == true ||
+            res['success'] == true) {
           state = state.copyWith(
             result: HandoverVerificationResult.verified,
             enteredPin: '',
