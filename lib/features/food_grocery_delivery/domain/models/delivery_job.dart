@@ -21,6 +21,7 @@ class DeliveryJob {
     required this.stage,
     this.businessImageUrl,
     this.businessPhone,
+    this.customerImageUrl,
     this.customerPhone,
     this.deliveryInstructions,
     this.specialHandlingNote,
@@ -46,6 +47,7 @@ class DeliveryJob {
   final String? businessPhone;
 
   final String customerName;
+  final String? customerImageUrl;
   final String? customerPhone;
   final String deliveryAddress;
   final String? deliveryInstructions;
@@ -102,6 +104,7 @@ class DeliveryJob {
       pickupAddress: pickupAddress,
       businessPhone: businessPhone,
       customerName: customerName,
+      customerImageUrl: customerImageUrl,
       customerPhone: customerPhone,
       deliveryAddress: deliveryAddress,
       deliveryInstructions: deliveryInstructions ?? this.deliveryInstructions,
@@ -137,8 +140,10 @@ class DeliveryJob {
             0.0)
         : null;
 
+    final rawServiceType =
+        (map['serviceType'] ?? map['businessType'] ?? '').toString().toUpperCase();
     final serviceType =
-        map['serviceType']?.toString().contains('GROCERY') == true
+        rawServiceType.contains('GROCERY') || rawServiceType.contains('STORE')
             ? PartnerServiceType.groceryDelivery
             : PartnerServiceType.foodDelivery;
 
@@ -166,6 +171,8 @@ class DeliveryJob {
       customerName: map['customerName']?.toString() ??
           map['user']?['firstName']?.toString() ??
           'Customer',
+      customerImageUrl: map['customerImageUrl']?.toString() ??
+          map['user']?['avatarUrl']?.toString(),
       customerPhone: map['customerPhone']?.toString() ??
           map['user']?['phone']?.toString(),
       deliveryAddress: map['deliveryAddress']?.toString() ??

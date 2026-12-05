@@ -10,22 +10,26 @@ class DeliveryChatState {
     this.messages = const <DeliveryChatMessage>[],
     this.isSending = false,
     this.errorMessage,
+    this.unreadCount = 0,
   });
 
   final List<DeliveryChatMessage> messages;
   final bool isSending;
   final String? errorMessage;
+  final int unreadCount;
 
   DeliveryChatState copyWith({
     List<DeliveryChatMessage>? messages,
     bool? isSending,
     String? errorMessage,
     bool clearError = false,
+    int? unreadCount,
   }) {
     return DeliveryChatState(
       messages: messages ?? this.messages,
       isSending: isSending ?? this.isSending,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
+      unreadCount: unreadCount ?? this.unreadCount,
     );
   }
 }
@@ -34,6 +38,8 @@ class DeliveryChatNotifier extends StateNotifier<DeliveryChatState> {
   final Ref _ref;
   StreamSubscription? _socketSub;
   Timer? _pollTimer;
+  bool _isChatOpen = false;
+  final Set<String> _seenCustomerMessageKeys = <String>{};
 
   DeliveryChatNotifier(
     this.deliveryId,
@@ -100,6 +106,15 @@ class DeliveryChatNotifier extends StateNotifier<DeliveryChatState> {
         );
       }
       if (loaded.isEmpty) return;
+      int newCustomerMessages = 0;
+      for (final msg in loaded) {
+        if (!msg.sentByPartner) {
+          final key = '${msg.id}|${msg.message}';
+          if (_seenCustomerMessageKeys.add(key) && !_isChatOpen) {
+            newCustomerMessages++;
+          }
+        }
+      }
       final existingIds = loaded.map((m) => m.id).toSet();
       final extras = state.messages
           .where((m) =>
@@ -110,6 +125,9 @@ class DeliveryChatNotifier extends StateNotifier<DeliveryChatState> {
           .toList();
       state = state.copyWith(
         messages: List<DeliveryChatMessage>.unmodifiable([...loaded, ...extras]),
+        unreadCount: _isChatOpen
+            ? 0
+            : state.unreadCount + newCustomerMessages,
         clearError: true,
       );
     } catch (_) {}
@@ -182,6 +200,14 @@ class DeliveryChatNotifier extends StateNotifier<DeliveryChatState> {
       return;
     }
 
+    var nextUnread = state.unreadCount;
+    if (!message.sentByPartner) {
+      final key = '${message.id}|${message.message}';
+      if (_seenCustomerMessageKeys.add(key) && !_isChatOpen) {
+        nextUnread++;
+      }
+    }
+
     state = state.copyWith(
       messages: List<DeliveryChatMessage>.unmodifiable(
         <DeliveryChatMessage>[
@@ -189,8 +215,25 @@ class DeliveryChatNotifier extends StateNotifier<DeliveryChatState> {
           message,
         ],
       ),
+      unreadCount: _isChatOpen ? 0 : nextUnread,
       clearError: true,
     );
+  }
+
+  void markChatOpened() {
+    _isChatOpen = true;
+    for (final msg in state.messages) {
+      if (!msg.sentByPartner) {
+        _seenCustomerMessageKeys.add('${msg.id}|${msg.message}');
+      }
+    }
+    if (state.unreadCount != 0) {
+      state = state.copyWith(unreadCount: 0);
+    }
+  }
+
+  void markChatClosed() {
+    _isChatOpen = false;
   }
 
   void setError(String message) {

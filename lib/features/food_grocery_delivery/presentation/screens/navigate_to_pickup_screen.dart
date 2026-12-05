@@ -10,6 +10,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../driver/presentation/providers/location_provider.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
+import '../providers/delivery_chat_provider.dart';
+import '../providers/food_grocery_delivery_home_provider.dart';
 import '../providers/food_grocery_delivery_session_provider.dart';
 import '../widgets/delivery_map_icons.dart';
 import 'delivery_chat_screen.dart';
@@ -49,6 +51,10 @@ class _NavigateToPickupScreenState
           .activeJob;
       if (job != null) {
         ref.read(socketServiceProvider).joinFoodGroceryOrder(job.deliveryId);
+      } else {
+        ref
+            .read(foodGroceryDeliveryHomeProvider(widget.serviceType).notifier)
+            .loadSummary();
       }
     });
   }
@@ -335,23 +341,6 @@ class _NavigateToPickupScreenState
           ),
         ),
         actions: [
-          IconButton(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => DeliveryChatScreen(
-                    deliveryId: job.deliveryId,
-                    customerName: job.customerName,
-                  ),
-                ),
-              );
-            },
-            tooltip: 'Message customer',
-            icon: Icon(
-              Icons.chat_bubble_outline_rounded,
-              color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
-            ),
-          ),
           if (widget.onViewDetails != null)
             IconButton(
               onPressed: widget.onViewDetails,
@@ -470,6 +459,9 @@ class _NavigateToPickupScreenState
             pickupAddress: job.pickupAddress,
             packageLabel: job.packageLabel,
             estimatedEarning: job.estimatedEarning,
+            unreadChatCount: ref.watch(
+              deliveryChatProvider(job.deliveryId).select((s) => s.unreadCount),
+            ),
             onCall: job.businessPhone == null
                 ? null
                 : () => _callBusiness(
@@ -486,6 +478,7 @@ class _NavigateToPickupScreenState
               );
             },
             onOpenNavigation: () {
+              _focusOnDriverLocation(pickupLocation, pickupLocation);
               _openExternalNavigation(
                 job.pickupLatitude,
                 job.pickupLongitude,
@@ -544,6 +537,7 @@ class _PickupInformationPanel extends StatelessWidget {
     required this.pickupAddress,
     required this.packageLabel,
     required this.estimatedEarning,
+    required this.unreadChatCount,
     required this.onCall,
     required this.onChat,
     required this.onOpenNavigation,
@@ -558,6 +552,7 @@ class _PickupInformationPanel extends StatelessWidget {
   final String pickupAddress;
   final String packageLabel;
   final double estimatedEarning;
+  final int unreadChatCount;
   final VoidCallback? onCall;
   final VoidCallback onChat;
   final VoidCallback onOpenNavigation;
@@ -725,20 +720,27 @@ class _PickupInformationPanel extends StatelessWidget {
                 Expanded(
                   child: SizedBox(
                     height: 44,
-                    child: OutlinedButton.icon(
+                    child: OutlinedButton(
                       onPressed: onCall,
-                      icon: const Icon(
-                        Icons.call_outlined,
-                        size: 18,
-                      ),
-                      label: const Text('Call'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primaryGold,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
                         side: const BorderSide(
                           color: AppColors.primaryGold,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(13),
+                        ),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.call_outlined, size: 17),
+                            const SizedBox(width: 5),
+                            Text(isStore ? 'Call Store' : 'Call Restaurant'),
+                          ],
                         ),
                       ),
                     ),
@@ -749,22 +751,71 @@ class _PickupInformationPanel extends StatelessWidget {
               Expanded(
                 child: SizedBox(
                   height: 44,
-                  child: OutlinedButton.icon(
-                    onPressed: onChat,
-                    icon: const Icon(
-                      Icons.chat_bubble_outline_rounded,
-                      size: 18,
-                    ),
-                    label: const Text('Chat'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primaryGold,
-                      side: const BorderSide(
-                        color: AppColors.primaryGold,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      SizedBox.expand(
+                        child: OutlinedButton(
+                          onPressed: onChat,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.primaryGold,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            side: const BorderSide(
+                              color: AppColors.primaryGold,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                          ),
+                          child: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.chat_bubble_outline_rounded,
+                                  size: 17,
+                                ),
+                                SizedBox(width: 5),
+                                Text('Chat'),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                    ),
+                      if (unreadChatCount > 0)
+                        Positioned(
+                          top: -5,
+                          right: -4,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.error,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: isDark
+                                    ? AppColors.surfaceDark
+                                    : AppColors.surfaceLight,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Text(
+                              unreadChatCount > 9
+                                  ? '9+'
+                                  : '$unreadChatCount',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                height: 1.1,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -772,20 +823,27 @@ class _PickupInformationPanel extends StatelessWidget {
               Expanded(
                 child: SizedBox(
                   height: 44,
-                  child: OutlinedButton.icon(
+                  child: OutlinedButton(
                     onPressed: onOpenNavigation,
-                    icon: const Icon(
-                      Icons.navigation_rounded,
-                      size: 18,
-                    ),
-                    label: const Text('Navigate'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.primaryGold,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
                       side: const BorderSide(
                         color: AppColors.primaryGold,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(13),
+                      ),
+                    ),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.navigation_rounded, size: 17),
+                          SizedBox(width: 5),
+                          Text('Navigate'),
+                        ],
                       ),
                     ),
                   ),

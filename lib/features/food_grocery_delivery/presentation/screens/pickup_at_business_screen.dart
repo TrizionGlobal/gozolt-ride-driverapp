@@ -323,27 +323,7 @@ class _PickupAtBusinessScreenState
           ),
           child: SizedBox(
             height: 50,
-            child: pickupState.isReadyForPickup
-                ? ElevatedButton.icon(
-                    onPressed: widget.onVerifyPickup,
-                    icon: const Icon(
-                      Icons.qr_code_scanner_rounded,
-                      size: 20,
-                    ),
-                    label: const Text('Verify pickup'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryGold,
-                      foregroundColor: const Color(0xFF04213C),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      textStyle: AppTextStyles.labelLarge.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  )
-                : TextButton.icon(
+            child: TextButton.icon(
                     onPressed: pickupState.isRefreshing
                         ? null
                         : () {

@@ -319,10 +319,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           return IncomingDeliveryRequestScreen(
             serviceType: PartnerServiceType.foodDelivery,
             onAccepted: () {
+              final targetService = ref
+                          .read(foodGroceryDeliverySessionProvider(
+                            PartnerServiceType.groceryDelivery,
+                          ))
+                          .activeJob !=
+                      null
+                  ? PartnerServiceType.groceryDelivery
+                  : PartnerServiceType.foodDelivery;
               ref
                   .read(
                     foodGroceryDeliverySessionProvider(
-                      PartnerServiceType.foodDelivery,
+                      targetService,
                     ).notifier,
                   )
                   .updateStage(
@@ -332,14 +340,18 @@ final routerProvider = Provider<GoRouter>((ref) {
               ref
                   .read(
                     foodGroceryDeliveryHomeProvider(
-                      PartnerServiceType.foodDelivery,
+                      targetService,
                     ).notifier,
                   )
                   .updateActiveDeliveryStage(
                     DeliveryJobStage.navigatingToPickup,
                   );
 
-              context.go(RouteNames.foodDeliveryNavigateToPickup);
+              context.go(
+                targetService == PartnerServiceType.foodDelivery
+                    ? RouteNames.foodDeliveryNavigateToPickup
+                    : RouteNames.groceryDeliveryNavigateToPickup,
+              );
             },
             onDeclined: () {
               context.go(RouteNames.foodDeliveryHome);
@@ -370,10 +382,24 @@ final routerProvider = Provider<GoRouter>((ref) {
           return IncomingDeliveryRequestScreen(
             serviceType: PartnerServiceType.groceryDelivery,
             onAccepted: () {
+              final targetService = ref
+                          .read(foodGroceryDeliverySessionProvider(
+                            PartnerServiceType.foodDelivery,
+                          ))
+                          .activeJob !=
+                      null &&
+                      ref
+                              .read(foodGroceryDeliverySessionProvider(
+                                PartnerServiceType.groceryDelivery,
+                              ))
+                              .activeJob ==
+                          null
+                  ? PartnerServiceType.foodDelivery
+                  : PartnerServiceType.groceryDelivery;
               ref
                   .read(
                     foodGroceryDeliverySessionProvider(
-                      PartnerServiceType.groceryDelivery,
+                      targetService,
                     ).notifier,
                   )
                   .updateStage(
@@ -383,14 +409,18 @@ final routerProvider = Provider<GoRouter>((ref) {
               ref
                   .read(
                     foodGroceryDeliveryHomeProvider(
-                      PartnerServiceType.groceryDelivery,
+                      targetService,
                     ).notifier,
                   )
                   .updateActiveDeliveryStage(
                     DeliveryJobStage.navigatingToPickup,
                   );
 
-              context.go(RouteNames.groceryDeliveryNavigateToPickup);
+              context.go(
+                targetService == PartnerServiceType.foodDelivery
+                    ? RouteNames.foodDeliveryNavigateToPickup
+                    : RouteNames.groceryDeliveryNavigateToPickup,
+              );
             },
             onDeclined: () {
               context.go(RouteNames.groceryDeliveryHome);

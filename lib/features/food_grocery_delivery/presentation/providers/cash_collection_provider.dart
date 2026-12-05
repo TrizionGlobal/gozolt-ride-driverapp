@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/datasources/food_grocery_remote_datasource.dart';
@@ -79,9 +80,16 @@ class CashCollectionNotifier extends StateNotifier<CashCollectionState> {
       );
       return true;
     } catch (e) {
+      String message = 'Unable to record cash collection. Please try again.';
+      if (e is DioException) {
+        final data = e.response?.data;
+        if (data is Map && data['message'] != null) {
+          message = data['message'].toString();
+        }
+      }
       state = state.copyWith(
         isConfirming: false,
-        errorMessage: 'Unable to record cash collection. Please try again.',
+        errorMessage: message,
       );
       return false;
     }

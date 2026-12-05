@@ -87,7 +87,16 @@ class IncomingDeliveryRequestNotifier
   })  : _ref = ref,
         super(const IncomingDeliveryRequestState()) {
     _socketSub = _ref.read(socketServiceProvider).onFoodGroceryRequest.listen((data) {
-      if (canAcceptRequest()) {
+      final rawType =
+          (data['serviceType'] ?? data['businessType'] ?? '').toString().toUpperCase();
+      final incomingType =
+          rawType.contains('GROCERY') || rawType.contains('STORE')
+              ? PartnerServiceType.groceryDelivery
+              : PartnerServiceType.foodDelivery;
+      final canReceive = _ref
+          .read(partnerAvailabilityProvider)
+          .canReceiveRequestsFor(incomingType);
+      if (canReceive) {
         handleIncomingSocketOffer(data);
       }
     });
@@ -106,7 +115,8 @@ class IncomingDeliveryRequestNotifier
   final PartnerServiceType serviceType;
   final ValueChanged<DeliveryJob> onAccepted;
   final bool Function() canAcceptRequest;
-  final bool Function(String workId) beginActiveWork;
+  final bool Function(String workId, PartnerServiceType jobServiceType)
+      beginActiveWork;
 
   Timer? _countdownTimer;
   StreamSubscription? _socketSub;
@@ -248,6 +258,7 @@ class IncomingDeliveryRequestNotifier
 
       final workStarted = beginActiveWork(
         deliveryJob.deliveryId,
+        deliveryJob.serviceType,
       );
 
       if (!workStarted) {
@@ -331,19 +342,21 @@ final incomingDeliveryRequestProvider = StateNotifierProvider.autoDispose
       serviceType: serviceType,
       ref: ref,
       canAcceptRequest: () {
-        return ref
-            .read(
-              partnerAvailabilityProvider,
-            )
-            .canReceiveRequestsFor(serviceType);
+        final availability = ref.read(partnerAvailabilityProvider);
+        return availability.canReceiveRequestsFor(
+              PartnerServiceType.foodDelivery,
+            ) ||
+            availability.canReceiveRequestsFor(
+              PartnerServiceType.groceryDelivery,
+            );
       },
-      beginActiveWork: (workId) {
+      beginActiveWork: (workId, jobServiceType) {
         return ref
             .read(
               partnerAvailabilityProvider.notifier,
             )
             .beginActiveWork(
-              service: serviceType,
+              service: jobServiceType,
               workId: workId,
             );
       },
@@ -351,14 +364,14 @@ final incomingDeliveryRequestProvider = StateNotifierProvider.autoDispose
         ref
             .read(
               foodGroceryDeliverySessionProvider(
-                serviceType,
+                deliveryJob.serviceType,
               ).notifier,
             )
             .setActiveJob(deliveryJob);
         ref
             .read(
               foodGroceryDeliveryHomeProvider(
-                serviceType,
+                deliveryJob.serviceType,
               ).notifier,
             )
             .setActiveDelivery(

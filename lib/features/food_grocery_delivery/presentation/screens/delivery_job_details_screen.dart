@@ -309,6 +309,9 @@ class _PickupDetailsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasImage = job.businessImageUrl != null &&
+        job.businessImageUrl!.trim().isNotEmpty;
+
     return _SectionCard(
       isDark: isDark,
       title: 'Pickup',
@@ -316,12 +319,71 @@ class _PickupDetailsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _DetailRow(
-            isDark: isDark,
-            label: job.businessTypeLabel,
-            value: job.businessName,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: 54,
+                  height: 54,
+                  color: AppColors.primaryGold.withValues(
+                    alpha: isDark ? 0.18 : 0.14,
+                  ),
+                  child: hasImage
+                      ? Image.network(
+                          job.businessImageUrl!.trim(),
+                          width: 54,
+                          height: 54,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Icon(
+                            job.isGroceryDelivery
+                                ? Icons.local_grocery_store_rounded
+                                : Icons.restaurant_rounded,
+                            color: AppColors.primaryGold,
+                            size: 26,
+                          ),
+                        )
+                      : Icon(
+                          job.isGroceryDelivery
+                              ? Icons.local_grocery_store_rounded
+                              : Icons.restaurant_rounded,
+                          color: AppColors.primaryGold,
+                          size: 26,
+                        ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      job.businessTypeLabel.toUpperCase(),
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.primaryGold,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      job.businessName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.titleMedium.copyWith(
+                        color: isDark
+                            ? AppColors.textPrimary
+                            : AppColors.textPrimaryLight,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 11),
+          const SizedBox(height: 12),
           _AddressBlock(
             isDark: isDark,
             icon: Icons.location_on_outlined,
@@ -356,6 +418,9 @@ class _CustomerDetailsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasCustomerImage = job.customerImageUrl != null &&
+        job.customerImageUrl!.trim().isNotEmpty;
+
     return _SectionCard(
       isDark: isDark,
       title: 'Customer',
@@ -363,12 +428,66 @@ class _CustomerDetailsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _DetailRow(
-            isDark: isDark,
-            label: 'Customer',
-            value: job.customerName,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              ClipOval(
+                child: Container(
+                  width: 52,
+                  height: 52,
+                  color: AppColors.primaryGold.withValues(
+                    alpha: isDark ? 0.18 : 0.14,
+                  ),
+                  child: hasCustomerImage
+                      ? Image.network(
+                          job.customerImageUrl!.trim(),
+                          width: 52,
+                          height: 52,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.person_rounded,
+                            color: AppColors.primaryGold,
+                            size: 26,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.person_rounded,
+                          color: AppColors.primaryGold,
+                          size: 26,
+                        ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'CUSTOMER',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.primaryGold,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      job.customerName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.titleMedium.copyWith(
+                        color: isDark
+                            ? AppColors.textPrimary
+                            : AppColors.textPrimaryLight,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 11),
+          const SizedBox(height: 12),
           _AddressBlock(
             isDark: isDark,
             icon: Icons.home_outlined,
