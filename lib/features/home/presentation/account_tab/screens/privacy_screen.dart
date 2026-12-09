@@ -66,7 +66,7 @@ class PrivacyScreen extends StatelessWidget {
                 children: [
                   // Last Updated
                   Text(
-                    'Last Updated: 23 May 2026',
+                    'Last Updated: 9 December 2026',
                     style: AppTextStyles.labelMedium.copyWith(
                       color: AppColors.primaryGold,
                       fontWeight: FontWeight.w700,
@@ -76,7 +76,7 @@ class PrivacyScreen extends StatelessWidget {
                   
                   _BodyText(
                     'Gozolt Go Partner (“Driver App”) is operated by Primooo Global Ltd., Malta.\n\n'
-                    'This Privacy Policy explains how we collect, use, and protect driver and supplier '
+                    'This Privacy Policy explains how we collect, use, and protect driver, delivery-partner and supplier '
                     'information while using the Gozolt Driver Platform.',
                   ),
                   const SizedBox(height: 24),
@@ -93,9 +93,10 @@ class PrivacyScreen extends StatelessWidget {
                   const _BulletPoint('Driving licence information'),
                   const _BulletPoint('Vehicle information and documents'),
                   const _BulletPoint('Insurance details'),
+                  const _BulletPoint('Bank, Payout and taxinformation'),
                   const _BulletPoint('Identity verification and selfie verification'),
                   const _BulletPoint('Live GPS location during active driver sessions'),
-                  const _BulletPoint('Ride and earnings history'),
+                  const _BulletPoint('Ride, delivery and earnings history'),
                   const _BulletPoint('Device and technical information'),
                   const _BulletPoint('Support communications'),
                   const SizedBox(height: 24),
@@ -107,8 +108,10 @@ class PrivacyScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   const _BulletPoint('Verify driver identity and eligibility'),
                   const _BulletPoint('Match drivers with ride requests'),
-                  const _BulletPoint('Enable navigation and trip tracking'),
+                  const _BulletPoint('Enable navigation, ride and delivery tracking'),
+                  const _BulletPoint('Communicate with suppliers and fleet operators'),
                   const _BulletPoint('Process payouts and earnings'),
+                  const _BulletPoint('Manage cancellations, disputes and support cases'),
                   const _BulletPoint('Prevent fraud and ensure passenger safety'),
                   const _BulletPoint('Improve app functionality and operational performance'),
                   const _BulletPoint('Comply with legal and regulatory obligations'),
