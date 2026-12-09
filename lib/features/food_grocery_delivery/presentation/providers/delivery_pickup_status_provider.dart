@@ -84,6 +84,11 @@ class DeliveryPickupStatusNotifier
           ),
         ) {
     _socketSub = _ref.read(socketServiceProvider).onFoodGroceryPickupStatus.listen((data) {
+      final activeJob = _ref.read(foodGroceryDeliverySessionProvider(state.serviceType)).activeJob;
+      final eventOrderId = data['orderId']?.toString();
+      if (activeJob != null && eventOrderId != null && eventOrderId != activeJob.deliveryId) {
+        return;
+      }
       final statusStr = data['pickupStatus']?.toString() ?? data['status']?.toString();
       if (statusStr != null) {
         _mapAndSetStatus(statusStr);

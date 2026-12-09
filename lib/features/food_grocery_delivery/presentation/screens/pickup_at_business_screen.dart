@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/network/socket_service.dart';
+import '../../../../core/providers/storage_provider.dart';
 import '../../../../core/routing/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -36,12 +37,20 @@ class _PickupAtBusinessScreenState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       final job = ref
           .read(foodGroceryDeliverySessionProvider(widget.serviceType))
           .activeJob;
       if (job != null) {
-        ref.read(socketServiceProvider).joinFoodGroceryOrder(job.deliveryId);
+        final socketService = ref.read(socketServiceProvider);
+        if (!socketService.isConnected) {
+          final token = await ref.read(secureStorageProvider).getAccessToken();
+          if (token != null && mounted) {
+            socketService.connect(token);
+          }
+        }
+        if (!mounted) return;
+        socketService.joinFoodGroceryOrder(job.deliveryId);
         ref
             .read(deliveryPickupStatusProvider(widget.serviceType).notifier)
             .refreshStatus();
