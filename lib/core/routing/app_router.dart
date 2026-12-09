@@ -28,6 +28,7 @@ import '../../features/partner_services/presentation/screens/partner_service_sel
 import '../../features/food_grocery_delivery/presentation/screens/food_grocery_delivery_home_screen.dart';
 import '../../features/food_grocery_delivery/presentation/screens/incoming_delivery_request_screen.dart';
 import '../../features/food_grocery_delivery/presentation/screens/delivery_job_details_screen.dart';
+import '../../features/food_grocery_delivery/data/datasources/food_grocery_remote_datasource.dart';
 import '../../features/food_grocery_delivery/domain/models/delivery_job_stage.dart';
 import '../../features/food_grocery_delivery/presentation/providers/food_grocery_delivery_home_provider.dart';
 import '../../features/food_grocery_delivery/presentation/providers/food_grocery_delivery_session_provider.dart';
@@ -439,6 +440,20 @@ final routerProvider = Provider<GoRouter>((ref) {
               context.go(RouteNames.foodDeliveryHome);
             },
             onNavigateToPickup: () {
+              final activeJob = ref
+                  .read(
+                    foodGroceryDeliverySessionProvider(
+                      PartnerServiceType.foodDelivery,
+                    ),
+                  )
+                  .activeJob;
+              if (activeJob != null &&
+                  activeJob.stage.index >=
+                      DeliveryJobStage.arrivedAtPickup.index) {
+                context.go(RouteNames.foodDeliveryPickup);
+                return;
+              }
+
               ref
                   .read(
                     foodGroceryDeliverySessionProvider(
@@ -482,6 +497,20 @@ final routerProvider = Provider<GoRouter>((ref) {
               context.go(RouteNames.groceryDeliveryHome);
             },
             onNavigateToPickup: () {
+              final activeJob = ref
+                  .read(
+                    foodGroceryDeliverySessionProvider(
+                      PartnerServiceType.groceryDelivery,
+                    ),
+                  )
+                  .activeJob;
+              if (activeJob != null &&
+                  activeJob.stage.index >=
+                      DeliveryJobStage.arrivedAtPickup.index) {
+                context.go(RouteNames.groceryDeliveryPickup);
+                return;
+              }
+
               ref
                   .read(
                     foodGroceryDeliverySessionProvider(
@@ -532,33 +561,52 @@ final routerProvider = Provider<GoRouter>((ref) {
               );
             },
             onArrivedAtPickup: () {
-              ref
-                  .read(
-                    foodGroceryDeliverySessionProvider(
-                      PartnerServiceType.foodDelivery,
-                    ).notifier,
-                  )
-                  .updateStage(
-                    DeliveryJobStage.arrivedAtPickup,
-                  );
+              final session = ref.read(
+                foodGroceryDeliverySessionProvider(
+                  PartnerServiceType.foodDelivery,
+                ),
+              );
+              final activeJob = session.activeJob;
+              final alreadyArrived = activeJob != null &&
+                  activeJob.stage.index >=
+                      DeliveryJobStage.arrivedAtPickup.index;
 
-              ref
-                  .read(
-                    foodGroceryDeliveryHomeProvider(
-                      PartnerServiceType.foodDelivery,
-                    ).notifier,
-                  )
-                  .updateActiveDeliveryStage(
-                    DeliveryJobStage.arrivedAtPickup,
-                  );
+              if (!alreadyArrived) {
+                if (activeJob != null) {
+                  ref
+                      .read(foodGroceryDriverDatasourceProvider)
+                      .arrivePickup(activeJob.deliveryId)
+                      .catchError((_) {});
+                }
 
-              ref
-                  .read(
-                    deliveryPickupStatusProvider(
-                      PartnerServiceType.foodDelivery,
-                    ).notifier,
-                  )
-                  .reset();
+                ref
+                    .read(
+                      foodGroceryDeliverySessionProvider(
+                        PartnerServiceType.foodDelivery,
+                      ).notifier,
+                    )
+                    .updateStage(
+                      DeliveryJobStage.arrivedAtPickup,
+                    );
+
+                ref
+                    .read(
+                      foodGroceryDeliveryHomeProvider(
+                        PartnerServiceType.foodDelivery,
+                      ).notifier,
+                    )
+                    .updateActiveDeliveryStage(
+                      DeliveryJobStage.arrivedAtPickup,
+                    );
+
+                ref
+                    .read(
+                      deliveryPickupStatusProvider(
+                        PartnerServiceType.foodDelivery,
+                      ).notifier,
+                    )
+                    .reset();
+              }
 
               context.go(
                 RouteNames.foodDeliveryPickup,
@@ -585,33 +633,52 @@ final routerProvider = Provider<GoRouter>((ref) {
               );
             },
             onArrivedAtPickup: () {
-              ref
-                  .read(
-                    foodGroceryDeliverySessionProvider(
-                      PartnerServiceType.groceryDelivery,
-                    ).notifier,
-                  )
-                  .updateStage(
-                    DeliveryJobStage.arrivedAtPickup,
-                  );
+              final session = ref.read(
+                foodGroceryDeliverySessionProvider(
+                  PartnerServiceType.groceryDelivery,
+                ),
+              );
+              final activeJob = session.activeJob;
+              final alreadyArrived = activeJob != null &&
+                  activeJob.stage.index >=
+                      DeliveryJobStage.arrivedAtPickup.index;
 
-              ref
-                  .read(
-                    foodGroceryDeliveryHomeProvider(
-                      PartnerServiceType.groceryDelivery,
-                    ).notifier,
-                  )
-                  .updateActiveDeliveryStage(
-                    DeliveryJobStage.arrivedAtPickup,
-                  );
+              if (!alreadyArrived) {
+                if (activeJob != null) {
+                  ref
+                      .read(foodGroceryDriverDatasourceProvider)
+                      .arrivePickup(activeJob.deliveryId)
+                      .catchError((_) {});
+                }
 
-              ref
-                  .read(
-                    deliveryPickupStatusProvider(
-                      PartnerServiceType.groceryDelivery,
-                    ).notifier,
-                  )
-                  .reset();
+                ref
+                    .read(
+                      foodGroceryDeliverySessionProvider(
+                        PartnerServiceType.groceryDelivery,
+                      ).notifier,
+                    )
+                    .updateStage(
+                      DeliveryJobStage.arrivedAtPickup,
+                    );
+
+                ref
+                    .read(
+                      foodGroceryDeliveryHomeProvider(
+                        PartnerServiceType.groceryDelivery,
+                      ).notifier,
+                    )
+                    .updateActiveDeliveryStage(
+                      DeliveryJobStage.arrivedAtPickup,
+                    );
+
+                ref
+                    .read(
+                      deliveryPickupStatusProvider(
+                        PartnerServiceType.groceryDelivery,
+                      ).notifier,
+                    )
+                    .reset();
+              }
 
               context.go(
                 RouteNames.groceryDeliveryPickup,

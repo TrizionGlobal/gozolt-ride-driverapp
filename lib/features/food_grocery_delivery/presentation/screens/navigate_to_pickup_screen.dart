@@ -10,6 +10,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../driver/presentation/providers/location_provider.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
+import '../../domain/models/delivery_job_stage.dart';
 import '../providers/delivery_chat_provider.dart';
 import '../providers/food_grocery_delivery_home_provider.dart';
 import '../providers/food_grocery_delivery_session_provider.dart';
@@ -502,11 +503,17 @@ class _NavigateToPickupScreenState
             height: 50,
             child: ElevatedButton.icon(
               onPressed: widget.onArrivedAtPickup,
-              icon: const Icon(
-                Icons.store_mall_directory_outlined,
+              icon: Icon(
+                job.stage.index >= DeliveryJobStage.arrivedAtPickup.index
+                    ? Icons.receipt_long_outlined
+                    : Icons.store_mall_directory_outlined,
                 size: 20,
               ),
-              label: const Text('Arrived at pickup'),
+              label: Text(
+                job.stage.index >= DeliveryJobStage.arrivedAtPickup.index
+                    ? 'View Pickup Status'
+                    : 'Arrived at pickup',
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryGold,
                 foregroundColor: const Color(0xFF04213C),

@@ -30,27 +30,12 @@ class DeliveryCompletedScreen extends ConsumerWidget {
       canPop: false,
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          centerTitle: true,
-          backgroundColor: AppColors.primaryGold,
-          foregroundColor: const Color(0xFF04213C),
-          elevation: 0,
-          title: Text(
-            'Delivery Completed',
-            style: AppTextStyles.titleMedium.copyWith(
-              color: const Color(0xFF04213C),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
         body: job == null
             ? _MissingDeliveryView(
                 isDark: isDark,
                 onReturnHome: onReturnHome,
               )
             : SafeArea(
-                top: false,
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(
                     16,
@@ -338,11 +323,12 @@ class _SectionCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 title,
-                style: AppTextStyles.labelMedium.copyWith(
+                style: AppTextStyles.labelSmall.copyWith(
                   color: isDark
                       ? AppColors.textPrimary
                       : AppColors.textPrimaryLight,
                   fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
                 ),
               ),
             ],
@@ -374,26 +360,30 @@ class _SummaryRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          flex: 3,
+          flex: 4,
           child: Text(
             label,
             style: AppTextStyles.bodySmall.copyWith(
               color: isDark
                   ? AppColors.textSecondary
                   : AppColors.textSecondaryLight,
+              fontWeight: FontWeight.w400,
             ),
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 12),
         Expanded(
-          flex: 2,
+          flex: 6,
           child: Text(
             value,
             textAlign: TextAlign.end,
-            style: AppTextStyles.bodyMedium.copyWith(
+            style: AppTextStyles.bodySmall.copyWith(
               color: valueColor ??
-                  (isDark ? AppColors.textPrimary : AppColors.textPrimaryLight),
-              fontWeight: FontWeight.w700,
+                  (isDark
+                      ? AppColors.textSecondary
+                      : AppColors.textSecondaryLight),
+              fontWeight: FontWeight.w400,
+              height: 1.3,
             ),
           ),
         ),

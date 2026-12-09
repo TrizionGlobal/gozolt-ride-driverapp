@@ -6,14 +6,14 @@ abstract final class ApiConstants {
   static const String appVersion = '/config/app-version';
 
   // ── Base URL ───────────────────────────────────────────
-  static const bool useLocal = false;
+  static const bool useLocal = true;
 
   static const String baseUrl = useLocal 
-      ? 'http://192.168.1.2:4000/v1' 
+      ? 'http://192.168.1.3:4000/v1' 
       : 'https://gozolt-new-ride-backend-gozoltridedemo.up.railway.app/v1';
 
   static const String wsUrl = useLocal
-      ? 'ws://192.168.1.2:4000'
+      ? 'ws://192.168.1.3:4000'
       : 'wss://gozolt-new-ride-backend-gozoltridedemo.up.railway.app';
 
   
@@ -97,6 +97,7 @@ abstract final class ApiConstants {
   static String foodGroceryDriverJobPickupStatus(String id) => '/food-grocery/driver/jobs/$id/pickup-status';
   static String foodGroceryDriverAccept(String id) => '/food-grocery/driver/jobs/$id/accept';
   static String foodGroceryDriverDecline(String id) => '/food-grocery/driver/jobs/$id/decline';
+  static String foodGroceryDriverArrivePickup(String id) => '/food-grocery/driver/jobs/$id/arrive-pickup';
   static String foodGroceryDriverVerifyPickup(String id) => '/food-grocery/driver/jobs/$id/verify-pickup-pin';
   static String foodGroceryDriverStartDelivery(String id) => '/food-grocery/driver/jobs/$id/start-delivery';
   static String foodGroceryDriverArriveCustomer(String id) => '/food-grocery/driver/jobs/$id/arrive-customer';

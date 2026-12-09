@@ -257,13 +257,13 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       context: context,
       backgroundColor: Colors.transparent,
       builder: (context) {
-        return Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          child: Column(
+        return Material(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -412,6 +412,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               const SizedBox(height: 20),
             ],
           ),
+          ),
         );
       },
     );
@@ -428,10 +429,19 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
     DateTime initialDate = DateTime.now();
     if (currentValue.isNotEmpty) {
-      try {
-        initialDate = DateTime.parse(currentValue);
-      } catch (e) {
-        // Fallback to now
+      final dmyParts = currentValue.split('-');
+      if (dmyParts.length == 3 && dmyParts[0].length == 2 && dmyParts[2].length == 4) {
+        final day = int.tryParse(dmyParts[0]);
+        final month = int.tryParse(dmyParts[1]);
+        final year = int.tryParse(dmyParts[2]);
+        if (day != null && month != null && year != null) {
+          initialDate = DateTime(year, month, day);
+        }
+      } else {
+        final parsed = DateTime.tryParse(currentValue);
+        if (parsed != null) {
+          initialDate = parsed;
+        }
       }
     }
 
@@ -463,19 +473,22 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       },
     );
     if (picked != null) {
-      final formatted =
-          "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+      final day = picked.day.toString().padLeft(2, '0');
+      final month = picked.month.toString().padLeft(2, '0');
+      final year = picked.year.toString();
+      final displayFormatted = '$day-$month-$year';
+      final apiFormatted = '$year-$month-$day';
       final notifier = ref.read(registrationProvider.notifier);
       setState(() {
         if (fieldType == 'dob') {
-          _dobController.text = formatted;
-          notifier.setDateOfBirth(formatted);
+          _dobController.text = displayFormatted;
+          notifier.setDateOfBirth(apiFormatted);
         } else if (fieldType == 'licenseIssue') {
-          _licenseIssueDateController.text = formatted;
-          notifier.setLicenseIssueDate(formatted);
+          _licenseIssueDateController.text = displayFormatted;
+          notifier.setLicenseIssueDate(apiFormatted);
         } else if (fieldType == 'licenseExpiry') {
-          _licenseExpiryDateController.text = formatted;
-          notifier.setLicenseExpiryDate(formatted);
+          _licenseExpiryDateController.text = displayFormatted;
+          notifier.setLicenseExpiryDate(apiFormatted);
         }
       });
     }
@@ -2031,48 +2044,92 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          DropdownButtonFormField<String>(
-            initialValue: state.request.vehicleType?.trim().isEmpty ?? true
-                ? ''
-                : state.request.vehicleType,
-            isExpanded: true,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.white
-                  : Colors.black87,
-            ),
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.white10
-                  : Colors.grey.shade100,
-              border: OutlineInputBorder(
+          LayoutBuilder(
+            builder: (fieldContext, constraints) {
+              final currentValue =
+                  state.request.vehicleType?.trim().isEmpty ?? true
+                      ? ''
+                      : state.request.vehicleType!;
+              const options = <MapEntry<String, String>>[
+                MapEntry('', 'Select Delivery Vehicle'),
+                MapEntry('MOTORCYCLE', 'Motorcycle'),
+                MapEntry('SCOOTER', 'Scooter'),
+                MapEntry('BICYCLE', 'Bicycle'),
+              ];
+              final currentLabel = options
+                  .firstWhere(
+                    (o) => o.key == currentValue,
+                    orElse: () => options.first,
+                  )
+                  .value;
+              final isDark = Theme.of(context).brightness == Brightness.dark;
+              final itemStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontSize: 14.5,
+                    color: isDark ? Colors.white : Colors.black87,
+                  );
+
+              return InkWell(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-            ),
-            items: const [
-              DropdownMenuItem(
-                value: '',
-                child: Text('Select Delivery Vehicle'),
-              ),
-              DropdownMenuItem(
-                value: 'MOTORCYCLE',
-                child: Text('Motorcycle'),
-              ),
-              DropdownMenuItem(
-                value: 'SCOOTER',
-                child: Text('Scooter'),
-              ),
-              DropdownMenuItem(
-                value: 'BICYCLE',
-                child: Text('Bicycle'),
-              ),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                notifier.setVehicleType(value);
-              }
+                onTap: () async {
+                  final box = fieldContext.findRenderObject() as RenderBox?;
+                  final overlay = Overlay.of(fieldContext)
+                      .context
+                      .findRenderObject() as RenderBox?;
+                  if (box == null || overlay == null) return;
+                  final position = RelativeRect.fromRect(
+                    Rect.fromPoints(
+                      box.localToGlobal(Offset.zero, ancestor: overlay),
+                      box.localToGlobal(
+                        box.size.bottomRight(Offset.zero),
+                        ancestor: overlay,
+                      ),
+                    ),
+                    Offset.zero & overlay.size,
+                  );
+                  final selected = await showMenu<String>(
+                    context: fieldContext,
+                    position: position,
+                    color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                    constraints: BoxConstraints(
+                      minWidth: constraints.maxWidth,
+                      maxWidth: constraints.maxWidth,
+                    ),
+                    items: options
+                        .map(
+                          (option) => PopupMenuItem<String>(
+                            value: option.key,
+                            height: 38,
+                            child: Text(option.value, style: itemStyle),
+                          ),
+                        )
+                        .toList(),
+                  );
+                  if (selected != null) {
+                    notifier.setVehicleType(selected);
+                  }
+                },
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: isDark ? Colors.white10 : Colors.grey.shade100,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(currentLabel, style: itemStyle),
+                      ),
+                      Icon(
+                        Icons.arrow_drop_down,
+                        color: isDark ? Colors.white70 : Colors.black54,
+                      ),
+                    ],
+                  ),
+                ),
+              );
             },
           ),
           const SizedBox(height: 12),
@@ -2517,7 +2574,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           ),
           const SizedBox(height: 12),
           _buildUploadCard(
-            'Vehicle Photo (Front) *',
+            'Vehicle Photo (Front)',
             state.request.vehiclePhotoFrontPath,
             () {
               _showUploadSourceSheet(
@@ -2530,7 +2587,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           ),
           const SizedBox(height: 12),
           _buildUploadCard(
-            'Vehicle Photo (Back) *',
+            'Vehicle Photo (Back)',
             state.request.vehiclePhotoBackPath,
             () {
               _showUploadSourceSheet(
@@ -2936,16 +2993,20 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             color: isDark ? Colors.white : Colors.black87,
           ),
           decoration: InputDecoration(
-            hintText: 'YYYY-MM-DD',
+            hintText: 'DD-MM-YYYY',
             hintStyle: AppTextStyles.bodyMedium.copyWith(
               color: isDark ? Colors.white38 : Colors.black38,
             ),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             fillColor: isDark ? Colors.white10 : Colors.grey.shade100,
             border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide.none),
             suffixIcon: const Icon(Icons.calendar_today_rounded,
                 color: AppColors.primaryGold, size: 20),
+            suffixIconConstraints:
+                const BoxConstraints(minWidth: 36, minHeight: 36),
           ),
         ),
       ],

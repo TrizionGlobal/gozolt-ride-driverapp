@@ -182,8 +182,13 @@ class DeliveryJobDetailsScreen extends ConsumerWidget {
                   onNavigateToPickup();
                 }
               },
-              icon: const Icon(
-                Icons.navigation_rounded,
+              icon: Icon(
+                (job.stage == DeliveryJobStage.arrivedAtPickup ||
+                        job.stage == DeliveryJobStage.waitingForOrder ||
+                        job.stage == DeliveryJobStage.readyForPickup ||
+                        job.stage == DeliveryJobStage.pickupVerification)
+                    ? Icons.receipt_long_outlined
+                    : Icons.navigation_rounded,
                 size: 20,
               ),
               label: Text(
@@ -193,7 +198,12 @@ class DeliveryJobDetailsScreen extends ConsumerWidget {
                         job.stage == DeliveryJobStage.handoverVerification ||
                         job.stage == DeliveryJobStage.cashCollection)
                     ? 'Navigate to customer'
-                    : job.pickupActionLabel,
+                    : (job.stage == DeliveryJobStage.arrivedAtPickup ||
+                            job.stage == DeliveryJobStage.waitingForOrder ||
+                            job.stage == DeliveryJobStage.readyForPickup ||
+                            job.stage == DeliveryJobStage.pickupVerification)
+                        ? 'View Pickup Status'
+                        : job.pickupActionLabel,
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryGold,
@@ -234,42 +244,44 @@ class _OrderOverviewCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
                   color: AppColors.primaryGold.withValues(
                     alpha: isDark ? 0.18 : 0.14,
                   ),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   job.isFoodDelivery
                       ? Icons.restaurant_rounded
                       : Icons.shopping_basket_rounded,
                   color: AppColors.primaryGold,
-                  size: 25,
+                  size: 21,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       job.deliveryTypeLabel,
-                      style: AppTextStyles.titleMedium.copyWith(
+                      style: AppTextStyles.titleSmall.copyWith(
                         color: isDark
                             ? AppColors.textPrimary
                             : AppColors.textPrimaryLight,
                         fontWeight: FontWeight.w700,
+                        fontSize: 14,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       job.stage.displayName,
                       style: AppTextStyles.bodySmall.copyWith(
                         color: AppColors.primaryGold,
                         fontWeight: FontWeight.w600,
+                        fontSize: 12,
                       ),
                     ),
                   ],
@@ -277,13 +289,13 @@ class _OrderOverviewCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 12),
           _DetailRow(
             isDark: isDark,
             label: 'Order reference',
             value: job.orderId,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 9),
           _DetailRow(
             isDark: isDark,
             label: 'Your estimated earning',
@@ -323,25 +335,25 @@ class _PickupDetailsCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  width: 54,
-                  height: 54,
+                  width: 44,
+                  height: 44,
                   color: AppColors.primaryGold.withValues(
                     alpha: isDark ? 0.18 : 0.14,
                   ),
                   child: hasImage
                       ? Image.network(
                           job.businessImageUrl!.trim(),
-                          width: 54,
-                          height: 54,
+                          width: 44,
+                          height: 44,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => Icon(
                             job.isGroceryDelivery
                                 ? Icons.local_grocery_store_rounded
                                 : Icons.restaurant_rounded,
                             color: AppColors.primaryGold,
-                            size: 26,
+                            size: 22,
                           ),
                         )
                       : Icon(
@@ -349,11 +361,11 @@ class _PickupDetailsCard extends StatelessWidget {
                               ? Icons.local_grocery_store_rounded
                               : Icons.restaurant_rounded,
                           color: AppColors.primaryGold,
-                          size: 26,
+                          size: 22,
                         ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,6 +376,7 @@ class _PickupDetailsCard extends StatelessWidget {
                         color: AppColors.primaryGold,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.5,
+                        fontSize: 10,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -371,11 +384,12 @@ class _PickupDetailsCard extends StatelessWidget {
                       job.businessName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.titleMedium.copyWith(
+                      style: AppTextStyles.titleSmall.copyWith(
                         color: isDark
                             ? AppColors.textPrimary
                             : AppColors.textPrimaryLight,
                         fontWeight: FontWeight.w700,
+                        fontSize: 14,
                       ),
                     ),
                   ],
@@ -384,14 +398,14 @@ class _PickupDetailsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          _AddressBlock(
+          _DetailRow(
             isDark: isDark,
-            icon: Icons.location_on_outlined,
             label: 'Pickup address',
             value: job.pickupAddress,
+            maxLines: 2,
           ),
           if (onCall != null) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             _ContactButton(
               label: 'Call ${job.businessTypeLabel.toLowerCase()}',
               icon: Icons.call_outlined,
@@ -433,31 +447,31 @@ class _CustomerDetailsCard extends StatelessWidget {
             children: [
               ClipOval(
                 child: Container(
-                  width: 52,
-                  height: 52,
+                  width: 44,
+                  height: 44,
                   color: AppColors.primaryGold.withValues(
                     alpha: isDark ? 0.18 : 0.14,
                   ),
                   child: hasCustomerImage
                       ? Image.network(
                           job.customerImageUrl!.trim(),
-                          width: 52,
-                          height: 52,
+                          width: 44,
+                          height: 44,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => const Icon(
                             Icons.person_rounded,
                             color: AppColors.primaryGold,
-                            size: 26,
+                            size: 22,
                           ),
                         )
                       : const Icon(
                           Icons.person_rounded,
                           color: AppColors.primaryGold,
-                          size: 26,
+                          size: 22,
                         ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -468,6 +482,7 @@ class _CustomerDetailsCard extends StatelessWidget {
                         color: AppColors.primaryGold,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.5,
+                        fontSize: 10,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -475,11 +490,12 @@ class _CustomerDetailsCard extends StatelessWidget {
                       job.customerName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.titleMedium.copyWith(
+                      style: AppTextStyles.titleSmall.copyWith(
                         color: isDark
                             ? AppColors.textPrimary
                             : AppColors.textPrimaryLight,
                         fontWeight: FontWeight.w700,
+                        fontSize: 14,
                       ),
                     ),
                   ],
@@ -488,15 +504,15 @@ class _CustomerDetailsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          _AddressBlock(
+          _DetailRow(
             isDark: isDark,
-            icon: Icons.home_outlined,
             label: 'Delivery address',
             value: job.deliveryAddress,
+            maxLines: 2,
           ),
           if (job.deliveryInstructions != null &&
               job.deliveryInstructions!.trim().isNotEmpty) ...[
-            const SizedBox(height: 13),
+            const SizedBox(height: 10),
             _InstructionBox(
               isDark: isDark,
               title: 'Delivery instructions',
@@ -504,7 +520,7 @@ class _CustomerDetailsCard extends StatelessWidget {
             ),
           ],
           if (onCall != null) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             _ContactButton(
               label: 'Call customer',
               icon: Icons.call_outlined,
@@ -590,10 +606,15 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.06)
+              : Colors.black.withValues(alpha: 0.06),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -602,22 +623,23 @@ class _SectionCard extends StatelessWidget {
             children: [
               Icon(
                 icon,
-                size: 20,
+                size: 18,
                 color: AppColors.primaryGold,
               ),
               const SizedBox(width: 8),
               Text(
-                title,
-                style: AppTextStyles.labelLarge.copyWith(
+                title.toUpperCase(),
+                style: AppTextStyles.labelSmall.copyWith(
                   color: isDark
                       ? AppColors.textPrimary
                       : AppColors.textPrimaryLight,
                   fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 12),
           child,
         ],
       ),
@@ -631,20 +653,22 @@ class _DetailRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.valueColor,
+    this.maxLines = 1,
   });
 
   final bool isDark;
   final String label;
   final String value;
   final Color? valueColor;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          flex: 3,
+          flex: 5,
           child: Text(
             label,
             maxLines: 1,
@@ -653,77 +677,26 @@ class _DetailRow extends StatelessWidget {
               color: isDark
                   ? AppColors.textSecondary
                   : AppColors.textSecondaryLight,
+              fontWeight: FontWeight.w400,
             ),
           ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          flex: 3,
-          child: Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.end,
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: valueColor ??
-                  (isDark ? AppColors.textPrimary : AppColors.textPrimaryLight),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _AddressBlock extends StatelessWidget {
-  const _AddressBlock({
-    required this.isDark,
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final bool isDark;
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(
-          icon,
-          size: 20,
-          color: AppColors.primaryGold,
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: isDark
+          flex: 6,
+          child: Text(
+            value,
+            maxLines: maxLines,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: AppTextStyles.bodySmall.copyWith(
+              color: valueColor ??
+                  (isDark
                       ? AppColors.textSecondary
-                      : AppColors.textSecondaryLight,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: isDark
-                      ? AppColors.textPrimary
-                      : AppColors.textPrimaryLight,
-                  fontWeight: FontWeight.w600,
-                  height: 1.4,
-                ),
-              ),
-            ],
+                      : AppColors.textSecondaryLight),
+              fontWeight: FontWeight.w400,
+              height: 1.3,
+            ),
           ),
         ),
       ],
@@ -746,12 +719,12 @@ class _InstructionBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: AppColors.primaryGold.withValues(
           alpha: isDark ? 0.10 : 0.08,
         ),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(11),
         border: Border.all(
           color: AppColors.primaryGold.withValues(alpha: 0.3),
         ),
@@ -761,12 +734,12 @@ class _InstructionBox extends StatelessWidget {
         children: [
           Text(
             title,
-            style: AppTextStyles.labelMedium.copyWith(
+            style: AppTextStyles.labelSmall.copyWith(
               color: AppColors.primaryGold,
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 3),
           Text(
             message,
             style: AppTextStyles.bodySmall.copyWith(
@@ -798,24 +771,28 @@ class _ContactButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 44,
+      height: 42,
       child: OutlinedButton.icon(
         onPressed: onPressed,
         icon: Icon(
           icon,
-          size: 19,
+          size: 17,
         ),
         label: Text(label),
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primaryGold,
+          minimumSize: const Size(double.infinity, 42),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           side: const BorderSide(
             color: AppColors.primaryGold,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(11),
           ),
-          textStyle: AppTextStyles.labelLarge.copyWith(
+          textStyle: AppTextStyles.labelMedium.copyWith(
             fontWeight: FontWeight.w700,
+            height: 1.2,
           ),
         ),
       ),

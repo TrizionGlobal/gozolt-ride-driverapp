@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -33,7 +31,6 @@ class PickupAtBusinessScreen extends ConsumerStatefulWidget {
 
 class _PickupAtBusinessScreenState
     extends ConsumerState<PickupAtBusinessScreen> {
-  Timer? _pollTimer;
   bool _navigatedToCustomer = false;
 
   @override
@@ -49,19 +46,7 @@ class _PickupAtBusinessScreenState
             .read(deliveryPickupStatusProvider(widget.serviceType).notifier)
             .refreshStatus();
       }
-      _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-        if (!mounted) return;
-        ref
-            .read(deliveryPickupStatusProvider(widget.serviceType).notifier)
-            .refreshStatus();
-      });
     });
-  }
-
-  @override
-  void dispose() {
-    _pollTimer?.cancel();
-    super.dispose();
   }
 
   @override
@@ -76,7 +61,6 @@ class _PickupAtBusinessScreenState
         if (stage == DeliveryJobStage.pickedUp ||
             stage == DeliveryJobStage.navigatingToCustomer) {
           _navigatedToCustomer = true;
-          _pollTimer?.cancel();
           context.go(
             widget.serviceType == PartnerServiceType.foodDelivery
                 ? RouteNames.foodDeliveryNavigateToCustomer
@@ -130,14 +114,20 @@ class _PickupAtBusinessScreenState
       ),
       body: SafeArea(
         top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            16,
-            18,
-            16,
-            28,
-          ),
-          children: [
+        child: RefreshIndicator(
+          color: AppColors.primaryGold,
+          onRefresh: () => ref
+              .read(deliveryPickupStatusProvider(widget.serviceType).notifier)
+              .refreshStatus(),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(
+              16,
+              18,
+              16,
+              28,
+            ),
+            children: [
             _PickupStatusCard(
               isDark: isDark,
               isFoodDelivery: job.isFoodDelivery,
@@ -298,71 +288,7 @@ class _PickupAtBusinessScreenState
                 ),
               ),
             ],
-          ],
-        ),
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(
-            16,
-            10,
-            16,
-            12,
-          ),
-          decoration: BoxDecoration(
-            color:
-                isDark ? AppColors.backgroundSecondary : AppColors.surfaceLight,
-            border: Border(
-              top: BorderSide(
-                color: isDark
-                    ? AppColors.textMuted.withValues(alpha: 0.22)
-                    : AppColors.textMutedLight.withValues(alpha: 0.30),
-              ),
-            ),
-          ),
-          child: SizedBox(
-            height: 50,
-            child: TextButton.icon(
-                    onPressed: pickupState.isRefreshing
-                        ? null
-                        : () {
-                            ref
-                                .read(
-                                  deliveryPickupStatusProvider(
-                                    widget.serviceType,
-                                  ).notifier,
-                                )
-                                .refreshStatus();
-                          },
-                    icon: pickupState.isRefreshing
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.primaryGold,
-                            ),
-                          )
-                        : const Icon(
-                            Icons.refresh_rounded,
-                            size: 20,
-                          ),
-                    label: Text(
-                      pickupState.isRefreshing
-                          ? 'Checking status'
-                          : 'Refresh status',
-                    ),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.primaryGold,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      textStyle: AppTextStyles.labelLarge.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+            ],
           ),
         ),
       ),

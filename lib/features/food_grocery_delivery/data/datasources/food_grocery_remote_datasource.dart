@@ -64,6 +64,10 @@ class FoodGroceryDriverDatasource {
     return Map<String, dynamic>.from(_unwrap(res.data) as Map);
   }
 
+  Future<void> arrivePickup(String jobId) async {
+    await _dio.post(ApiConstants.foodGroceryDriverArrivePickup(jobId));
+  }
+
   Future<void> startDelivery(String jobId) async {
     await _dio.post(ApiConstants.foodGroceryDriverStartDelivery(jobId));
   }

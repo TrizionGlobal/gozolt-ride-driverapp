@@ -275,6 +275,18 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
                       ),
                     );
                   } else {
+                    if (homeState.hasActiveDelivery) {
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Complete the active delivery before going offline.',
+                            ),
+                          ),
+                        );
+                      return;
+                    }
                     showDialog(
                       context: context,
                       builder: (_) => StatusConfirmationDialog(

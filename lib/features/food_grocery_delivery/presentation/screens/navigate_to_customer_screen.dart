@@ -443,7 +443,6 @@ class _NavigateToCustomerScreenState
             customerName: job.customerName,
             customerImageUrl: job.customerImageUrl,
             deliveryAddress: job.deliveryAddress,
-            deliveryInstructions: job.deliveryInstructions,
             unreadChatCount: ref.watch(
               deliveryChatProvider(job.deliveryId).select((s) => s.unreadCount),
             ),
@@ -535,7 +534,6 @@ class _CustomerInformationPanel extends StatelessWidget {
     required this.customerName,
     required this.customerImageUrl,
     required this.deliveryAddress,
-    required this.deliveryInstructions,
     required this.unreadChatCount,
     required this.onMessage,
     required this.onCall,
@@ -549,7 +547,6 @@ class _CustomerInformationPanel extends StatelessWidget {
   final String customerName;
   final String? customerImageUrl;
   final String? deliveryAddress;
-  final String? deliveryInstructions;
   final int unreadChatCount;
   final VoidCallback? onCall;
   final VoidCallback onOpenNavigation;
@@ -722,43 +719,6 @@ class _CustomerInformationPanel extends StatelessWidget {
               ),
             ],
           ),
-          if (deliveryInstructions != null &&
-              deliveryInstructions!.trim().isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.primaryGold.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: AppColors.primaryGold.withValues(alpha: 0.32),
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(
-                    Icons.notes_rounded,
-                    size: 17,
-                    color: AppColors.primaryGold,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      deliveryInstructions!,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: isDark
-                            ? AppColors.textSecondary
-                            : AppColors.textSecondaryLight,
-                        height: 1.35,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
           const SizedBox(height: 14),
           Row(
             children: [
