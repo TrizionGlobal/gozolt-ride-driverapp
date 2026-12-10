@@ -182,6 +182,8 @@ class RegistrationNotifier extends StateNotifier<RegistrationState> {
       request: state.request.copyWith(vehiclePhotoBackPath: path));
   void setVehiclePhotoSidePath(String path) => state = state.copyWith(
       request: state.request.copyWith(vehiclePhotoSidePath: path));
+  void setVehiclePhotoRightSidePath(String path) => state = state.copyWith(
+      request: state.request.copyWith(vehiclePhotoRightSidePath: path));
   void setVehiclePhotoInteriorPath(String path) => state = state.copyWith(
       request: state.request.copyWith(vehiclePhotoInteriorPath: path));
   void setVehicleRegistrationDocumentPath(String path) => state = state.copyWith(
@@ -190,6 +192,28 @@ class RegistrationNotifier extends StateNotifier<RegistrationState> {
       request: state.request.copyWith(roadworthinessDocumentPath: path));
   void setTaxiLicenseDocumentPath(String path) => state = state.copyWith(
       request: state.request.copyWith(taxiLicenseDocumentPath: path));
+  void setComplianceDocType(String value) => state = state.copyWith(
+      request: state.request.copyWith(complianceDocType: value));
+  void setOperatorLicenceCategory(String value) => state = state.copyWith(
+      request: state.request.copyWith(operatorLicenceCategory: value));
+  void setOperatorLicenceNumber(String value) => state = state.copyWith(
+      request: state.request.copyWith(operatorLicenceNumber: value));
+  void setOperatorLicenceIssueDate(String value) => state = state.copyWith(
+      request: state.request.copyWith(operatorLicenceIssueDate: value));
+  void setOperatorLicenceExpiryDate(String value) => state = state.copyWith(
+      request: state.request.copyWith(operatorLicenceExpiryDate: value));
+  void setOperatorLicenceDocumentPath(String path) => state = state.copyWith(
+      request: state.request.copyWith(operatorLicenceDocumentPath: path));
+  void setPublicLiabilityPolicyNumber(String value) => state = state.copyWith(
+      request: state.request.copyWith(publicLiabilityPolicyNumber: value));
+  void setPublicLiabilityProvider(String value) => state = state.copyWith(
+      request: state.request.copyWith(publicLiabilityProvider: value));
+  void setPublicLiabilityIssueDate(String value) => state = state.copyWith(
+      request: state.request.copyWith(publicLiabilityIssueDate: value));
+  void setPublicLiabilityExpiryDate(String value) => state = state.copyWith(
+      request: state.request.copyWith(publicLiabilityExpiryDate: value));
+  void setPublicLiabilityCoverageType(String value) => state = state.copyWith(
+      request: state.request.copyWith(publicLiabilityCoverageType: value));
 
   void setLicensePath(String value) => state = state.copyWith(
       request: state.request.copyWith(drivingLicensePath: value));

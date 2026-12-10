@@ -61,10 +61,22 @@ class RegistrationRequest {
   final String? vehiclePhotoFrontPath;
   final String? vehiclePhotoBackPath;
   final String? vehiclePhotoSidePath;
+  final String? vehiclePhotoRightSidePath;
   final String? vehiclePhotoInteriorPath;
   final String? vehicleRegistrationDocumentPath;
   final String? roadworthinessDocumentPath;
   final String? taxiLicenseDocumentPath;
+  final String? complianceDocType;
+  final String? operatorLicenceCategory;
+  final String? operatorLicenceNumber;
+  final String? operatorLicenceIssueDate;
+  final String? operatorLicenceExpiryDate;
+  final String? operatorLicenceDocumentPath;
+  final String? publicLiabilityPolicyNumber;
+  final String? publicLiabilityProvider;
+  final String? publicLiabilityIssueDate;
+  final String? publicLiabilityExpiryDate;
+  final String? publicLiabilityCoverageType;
 
   // Extra dynamic documents
   final List<Map<String, String>> extraDocuments;
@@ -120,10 +132,22 @@ class RegistrationRequest {
     this.vehiclePhotoFrontPath,
     this.vehiclePhotoBackPath,
     this.vehiclePhotoSidePath,
+    this.vehiclePhotoRightSidePath,
     this.vehiclePhotoInteriorPath,
     this.vehicleRegistrationDocumentPath,
     this.roadworthinessDocumentPath,
     this.taxiLicenseDocumentPath,
+    this.complianceDocType,
+    this.operatorLicenceCategory,
+    this.operatorLicenceNumber,
+    this.operatorLicenceIssueDate,
+    this.operatorLicenceExpiryDate,
+    this.operatorLicenceDocumentPath,
+    this.publicLiabilityPolicyNumber,
+    this.publicLiabilityProvider,
+    this.publicLiabilityIssueDate,
+    this.publicLiabilityExpiryDate,
+    this.publicLiabilityCoverageType,
     this.extraDocuments = const [],
   });
 
@@ -190,10 +214,43 @@ class RegistrationRequest {
       'vehiclePhotoFront': vehiclePhotoFrontPath,
       'vehiclePhotoBack': vehiclePhotoBackPath,
       'vehiclePhotoSide': vehiclePhotoSidePath,
+      'vehiclePhotoRightSide': vehiclePhotoRightSidePath,
       'vehiclePhotoInterior': vehiclePhotoInteriorPath,
       'vehicleRegistrationDocument': vehicleRegistrationDocumentPath,
       'roadworthinessDocument': roadworthinessDocumentPath,
       'taxiLicenseDocument': taxiLicenseDocumentPath,
+      'operatorLicenceDocument': operatorLicenceDocumentPath,
+      if (complianceDocType != null && complianceDocType!.trim().isNotEmpty)
+        'complianceDocType': complianceDocType!.trim(),
+      if (operatorLicenceCategory != null &&
+          operatorLicenceCategory!.trim().isNotEmpty)
+        'operatorLicenceCategory': operatorLicenceCategory!.trim(),
+      if (operatorLicenceNumber != null &&
+          operatorLicenceNumber!.trim().isNotEmpty)
+        'operatorLicenceNumber': operatorLicenceNumber!.trim().toUpperCase(),
+      if (operatorLicenceIssueDate != null &&
+          operatorLicenceIssueDate!.trim().isNotEmpty)
+        'operatorLicenceIssueDate': operatorLicenceIssueDate!.trim(),
+      if (operatorLicenceExpiryDate != null &&
+          operatorLicenceExpiryDate!.trim().isNotEmpty)
+        'operatorLicenceExpiryDate': operatorLicenceExpiryDate!.trim(),
+      if (publicLiabilityPolicyNumber != null &&
+          publicLiabilityPolicyNumber!.trim().isNotEmpty)
+        'publicLiabilityPolicyNumber':
+            publicLiabilityPolicyNumber!.trim().toUpperCase(),
+      if (publicLiabilityProvider != null &&
+          publicLiabilityProvider!.trim().isNotEmpty)
+        'publicLiabilityProvider': _capitalizeWords(publicLiabilityProvider!),
+      if (publicLiabilityIssueDate != null &&
+          publicLiabilityIssueDate!.trim().isNotEmpty)
+        'publicLiabilityIssueDate': publicLiabilityIssueDate!.trim(),
+      if (publicLiabilityExpiryDate != null &&
+          publicLiabilityExpiryDate!.trim().isNotEmpty)
+        'publicLiabilityExpiryDate': publicLiabilityExpiryDate!.trim(),
+      if (publicLiabilityCoverageType != null &&
+          publicLiabilityCoverageType!.trim().isNotEmpty)
+        'publicLiabilityCoverageType':
+            _capitalizeWords(publicLiabilityCoverageType!),
       'homeAddress': homeAddress,
       'licenseNumber': licenseNumber?.trim().toUpperCase(),
       'licenseCategory': licenseCategory?.trim().toUpperCase(),
@@ -267,10 +324,22 @@ class RegistrationRequest {
     String? vehiclePhotoFrontPath,
     String? vehiclePhotoBackPath,
     String? vehiclePhotoSidePath,
+    String? vehiclePhotoRightSidePath,
     String? vehiclePhotoInteriorPath,
     String? vehicleRegistrationDocumentPath,
     String? roadworthinessDocumentPath,
     String? taxiLicenseDocumentPath,
+    String? complianceDocType,
+    String? operatorLicenceCategory,
+    String? operatorLicenceNumber,
+    String? operatorLicenceIssueDate,
+    String? operatorLicenceExpiryDate,
+    String? operatorLicenceDocumentPath,
+    String? publicLiabilityPolicyNumber,
+    String? publicLiabilityProvider,
+    String? publicLiabilityIssueDate,
+    String? publicLiabilityExpiryDate,
+    String? publicLiabilityCoverageType,
     List<Map<String, String>>? extraDocuments,
   }) {
     return RegistrationRequest(
@@ -335,6 +404,8 @@ class RegistrationRequest {
           vehiclePhotoFrontPath ?? this.vehiclePhotoFrontPath,
       vehiclePhotoBackPath: vehiclePhotoBackPath ?? this.vehiclePhotoBackPath,
       vehiclePhotoSidePath: vehiclePhotoSidePath ?? this.vehiclePhotoSidePath,
+      vehiclePhotoRightSidePath:
+          vehiclePhotoRightSidePath ?? this.vehiclePhotoRightSidePath,
       vehiclePhotoInteriorPath:
           vehiclePhotoInteriorPath ?? this.vehiclePhotoInteriorPath,
       vehicleRegistrationDocumentPath: vehicleRegistrationDocumentPath ??
@@ -343,6 +414,27 @@ class RegistrationRequest {
           roadworthinessDocumentPath ?? this.roadworthinessDocumentPath,
       taxiLicenseDocumentPath:
           taxiLicenseDocumentPath ?? this.taxiLicenseDocumentPath,
+      complianceDocType: complianceDocType ?? this.complianceDocType,
+      operatorLicenceCategory:
+          operatorLicenceCategory ?? this.operatorLicenceCategory,
+      operatorLicenceNumber:
+          operatorLicenceNumber ?? this.operatorLicenceNumber,
+      operatorLicenceIssueDate:
+          operatorLicenceIssueDate ?? this.operatorLicenceIssueDate,
+      operatorLicenceExpiryDate:
+          operatorLicenceExpiryDate ?? this.operatorLicenceExpiryDate,
+      operatorLicenceDocumentPath:
+          operatorLicenceDocumentPath ?? this.operatorLicenceDocumentPath,
+      publicLiabilityPolicyNumber:
+          publicLiabilityPolicyNumber ?? this.publicLiabilityPolicyNumber,
+      publicLiabilityProvider:
+          publicLiabilityProvider ?? this.publicLiabilityProvider,
+      publicLiabilityIssueDate:
+          publicLiabilityIssueDate ?? this.publicLiabilityIssueDate,
+      publicLiabilityExpiryDate:
+          publicLiabilityExpiryDate ?? this.publicLiabilityExpiryDate,
+      publicLiabilityCoverageType:
+          publicLiabilityCoverageType ?? this.publicLiabilityCoverageType,
       extraDocuments: extraDocuments ?? this.extraDocuments,
     );
   }

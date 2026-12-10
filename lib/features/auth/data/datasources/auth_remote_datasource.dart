@@ -45,10 +45,12 @@ class AuthRemoteDataSource {
         'vehiclePhotoFront': 'vehicle_front.jpg',
         'vehiclePhotoBack': 'vehicle_back.jpg',
         'vehiclePhotoSide': 'vehicle_side.jpg',
+        'vehiclePhotoRightSide': 'vehicle_right_side.jpg',
         'vehiclePhotoInterior': 'vehicle_interior.jpg',
         'vehicleRegistrationDocument': 'vehicle_registration.jpg',
         'roadworthinessDocument': 'roadworthiness.jpg',
         'taxiLicenseDocument': 'taxi_license.jpg',
+        'operatorLicenceDocument': 'operator_licence.jpg',
       };
       for (final entry in fileFields.entries) {
         final path = data[entry.key];
