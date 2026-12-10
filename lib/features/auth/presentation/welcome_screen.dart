@@ -29,7 +29,7 @@ class WelcomeScreen extends ConsumerWidget {
               // ── Logo with text ─────────────────────────────
               Image.asset(
                 logoPath,
-                width: 240,
+                width: 190,
                 fit: BoxFit.contain,
               ),
 
