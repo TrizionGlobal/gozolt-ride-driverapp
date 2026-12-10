@@ -66,7 +66,7 @@ class TermsScreen extends StatelessWidget {
                 children: [
                   // Last Updated
                   Text(
-                    'Last Updated: 23 May 2026',
+                    'Last Updated: 9 December 2026',
                     style: AppTextStyles.labelMedium.copyWith(
                       color: AppColors.primaryGold,
                       fontWeight: FontWeight.w700,
@@ -76,9 +76,8 @@ class TermsScreen extends StatelessWidget {
                   
                   _BodyText(
                     'By using the Gozolt Go Partner Driver App, you agree to these Terms of Service.\n\n'
-                    'Gozolt is a technology platform connecting Riders with transportation services operated '
-                    'by independent licensed Suppliers and authorised Drivers.\n\n'
-                    'Drivers using the Platform are independent partners and are not employees of Gozolt.',
+                    'GOZOLT is a technology platform connecting Users with transportation services with independent drivers, supplier-managed fleet drivers and delivery partners.\n\n'
+                    'Independent drivers are self-employed partners. Fleet drivers may be employees or contractors of their respective suppliers. Neither category is employed by GOZOLT.',
                   ),
                   const SizedBox(height: 24),
                   const Divider(),
@@ -92,8 +91,11 @@ class TermsScreen extends StatelessWidget {
                   const _BulletPoint('Hold valid driving licences'),
                   const _BulletPoint('Maintain required vehicle permits and insurance'),
                   const _BulletPoint('Complete identity verification'),
-                  const _BulletPoint('Comply with applicable transport regulations'),
+                  const _BulletPoint('Follow transportation, food and grocery delivery requirements'),
                   const _BulletPoint('Operate safe and roadworthy vehicles'),
+                  const _BulletPoint('Be authorised by the registered fleet supplier, where applicable'),
+                  const _BulletPoint('Operate safe and roadworthy vehicles'),
+                  const _BulletPoint('Keep location services active while completing assigned jobs'),
                   const SizedBox(height: 24),
 
                   // Driver Responsibilities
@@ -105,8 +107,10 @@ class TermsScreen extends StatelessWidget {
                   const _BulletPoint('Maintain professional conduct'),
                   const _BulletPoint('Follow traffic and safety laws'),
                   const _BulletPoint('Avoid fraudulent activity'),
-                  const _BulletPoint('Complete rides responsibly'),
+                  const _BulletPoint('Complete rides and deliveries responsibly'),
                   const _BulletPoint('Protect passenger privacy and safety'),
+                  const _BulletPoint('Follow supplier or fleet instructions, where applicable'),
+                  const _BulletPoint('Keep location services active during assigned jobs'),
                   const SizedBox(height: 24),
 
                   // Platform Usage
@@ -125,10 +129,11 @@ class TermsScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   _BodyText('Driver earnings may vary based on:'),
                   const SizedBox(height: 10),
-                  const _BulletPoint('Completed rides'),
+                  const _BulletPoint('Completed rides and deliveries'),
                   const _BulletPoint('Distance and duration'),
                   const _BulletPoint('Surge pricing where applicable'),
                   const _BulletPoint('Incentives and promotions'),
+                  const _BulletPoint('Cancellations, refunds and adjustments'),
                   const SizedBox(height: 10),
                   _BodyText(
                     'Platform commissions or supplier deductions may apply according to operational agreements.',
