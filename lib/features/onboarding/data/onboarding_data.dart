@@ -17,9 +17,9 @@ class OnboardingPageData {
 final onboardingPages = [
   OnboardingPageData(
     imagePath: AssetPaths.onboarding2Car,
-    titlePre: '"Let\'s get you on the ',
-    titleHighlight: 'ROAD',
-    titlePost: '"',
+    titlePre: '"Choose your ',
+    titleHighlight: 'SERVICE',
+    titlePost: ' and start\nworking on your own terms"',
   ),
   OnboardingPageData(
     imagePath: AssetPaths.onboarding1Car,
