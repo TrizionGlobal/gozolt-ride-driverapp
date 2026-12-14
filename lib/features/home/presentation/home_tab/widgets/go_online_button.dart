@@ -7,6 +7,7 @@ import '../../../../../core/theme/app_text_styles.dart';
 import '../../../../../core/providers/storage_provider.dart';
 import '../../../../driver/presentation/providers/driver_provider.dart';
 import '../../../../driver/presentation/providers/driver_status_provider.dart';
+import '../../../../driver/presentation/providers/driver_compliance_provider.dart';
 import 'selfie_verification_screen.dart';
 import 'package:geolocator/geolocator.dart';
 import 'status_confirmation_dialog.dart';
@@ -35,6 +36,30 @@ class GoOnlineButton extends ConsumerWidget {
     required bool goingOnline,
   }) async {
     if (goingOnline) {
+      final compliance = ref.read(driverComplianceProvider);
+      if (compliance.isBlockedFromGoingOnline) {
+        final msg = compliance.restRequired
+            ? 'Rest Period Active. You can resume at ${compliance.restUntil != null ? DriverComplianceNotifier.formatResumeDateTime(compliance.restUntil!) : DriverComplianceNotifier.formatCountdown(compliance.restRemainingSeconds)}.'
+            : compliance.breakPendingStart
+                ? 'Mandatory 30-minute break required. Tap Start 30-Minute Break first.'
+                : 'Mandatory 30-minute break active. Try again in ${DriverComplianceNotifier.formatCountdown(compliance.breakRemainingSeconds)}.';
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(msg),
+                backgroundColor: const Color(0xFFE53935),
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            );
+        }
+        return;
+      }
+
       final isSelfiePending =
           ref.read(driverProfileProvider).valueOrNull?.isSelfiePending ?? false;
       if (isSelfiePending) {
@@ -77,6 +102,7 @@ class GoOnlineButton extends ConsumerWidget {
                       final storage = ref.read(secureStorageProvider);
                       final token = await storage.getAccessToken();
                       await ref.read(driverStatusProvider.notifier).goOnline(token: token);
+                      await ref.read(driverComplianceProvider.notifier).fetchStatus();
                     } catch (e) {
                       if (context.mounted) {
                         final message = e.toString().toLowerCase();
@@ -111,6 +137,7 @@ class GoOnlineButton extends ConsumerWidget {
           goingOnline: false,
           onConfirm: () async {
             await ref.read(driverStatusProvider.notifier).goOffline();
+            await ref.read(driverComplianceProvider.notifier).fetchStatus();
           },
         ),
       );

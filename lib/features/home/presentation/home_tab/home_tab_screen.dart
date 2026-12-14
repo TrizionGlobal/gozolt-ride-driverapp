@@ -10,6 +10,8 @@ import '../../../../core/utils/custom_marker_painter.dart';
 import '../../../driver/presentation/providers/location_provider.dart';
 import '../../../driver/presentation/providers/driver_provider.dart';
 import '../../../driver/presentation/providers/driver_status_provider.dart';
+import '../../../driver/presentation/providers/driver_compliance_provider.dart';
+import '../../../driver/presentation/widgets/driver_compliance_banner.dart';
 import '../../../ride/data/models/ride_status.dart';
 import '../../../ride/presentation/providers/ride_session_provider.dart';
 import '../../../ride/presentation/screens/active_ride_card.dart';
@@ -74,6 +76,9 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    Future.microtask(
+      () => ref.read(driverComplianceProvider.notifier).fetchStatus(),
+    );
   }
 
   @override
@@ -643,6 +648,13 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen>
       }
     });
 
+    ref.listen<DriverComplianceState>(driverComplianceProvider, (prev, next) {
+      final alert = next.latestAlert;
+      if (alert != null && alert != prev?.latestAlert && mounted) {
+        showComplianceAlertDialog(context, ref, alert);
+      }
+    });
+
     final isOnRide = ride != null;
     final driverStatus = ref.watch(driverStatusProvider);
     final isBottomNavBarVisible = !driverStatus.isOnline && !isOnRide;
@@ -758,6 +770,8 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen>
                   MapOverlayButtons(
                     onMyLocationTap: _goToCurrentLocation,
                   ),
+                  const SizedBox(height: 10),
+                  const DriverComplianceBanner(),
                   if (driverStatus.isOffline &&
                       (ref.watch(driverProfileProvider).valueOrNull?.isSelfiePending ??
                           false)) ...[

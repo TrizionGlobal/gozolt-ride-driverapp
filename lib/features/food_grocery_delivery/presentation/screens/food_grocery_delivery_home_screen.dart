@@ -9,6 +9,8 @@ import '../../../partner_services/domain/models/partner_service_type.dart';
 import '../../../partner_services/presentation/providers/partner_service_provider.dart';
 import '../providers/food_grocery_delivery_home_provider.dart';
 import '../../../driver/presentation/providers/location_provider.dart';
+import '../../../driver/presentation/providers/driver_compliance_provider.dart';
+import '../../../driver/presentation/widgets/driver_compliance_banner.dart';
 import '../../../home/presentation/home_tab/widgets/selfie_verification_screen.dart';
 import '../../../home/presentation/home_tab/widgets/status_confirmation_dialog.dart';
 import '../../../partner_services/presentation/providers/partner_availability_provider.dart';
@@ -51,6 +53,13 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Keep live GPS location tracking active while online for Food/Grocery delivery
     ref.watch(locationUpdateProvider);
+
+    ref.listen<DriverComplianceState>(driverComplianceProvider, (prev, next) {
+      final alert = next.latestAlert;
+      if (alert != null && alert != prev?.latestAlert && context.mounted) {
+        showComplianceAlertDialog(context, ref, alert);
+      }
+    });
 
     ref.listen(
       foodGroceryDeliveryHomeProvider(serviceType),
@@ -224,6 +233,8 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
             ],
+            const DriverComplianceBanner(),
+            const SizedBox(height: 12),
             _AvailabilityCard(
                 isDark: isDark,
                 isOnline: homeState.isOnline,
@@ -236,6 +247,23 @@ class FoodGroceryDeliveryHomeScreen extends ConsumerWidget {
                   }
 
                   if (value) {
+                    final compliance = ref.read(driverComplianceProvider);
+                    if (compliance.isBlockedFromGoingOnline) {
+                      final msg = compliance.restRequired
+                          ? 'Rest Period Active. You can resume at ${compliance.restUntil != null ? DriverComplianceNotifier.formatResumeDateTime(compliance.restUntil!) : DriverComplianceNotifier.formatCountdown(compliance.restRemainingSeconds)}.'
+                          : compliance.breakPendingStart
+                              ? 'Mandatory 30-minute break required. Tap Start 30-Minute Break first.'
+                              : 'Mandatory 30-minute break active. Try again in ${DriverComplianceNotifier.formatCountdown(compliance.breakRemainingSeconds)}.';
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          SnackBar(
+                            content: Text(msg),
+                            backgroundColor: const Color(0xFFE53935),
+                          ),
+                        );
+                      return;
+                    }
                     if (homeState.isSelfiePending) {
                       ScaffoldMessenger.of(context)
                         ..hideCurrentSnackBar()

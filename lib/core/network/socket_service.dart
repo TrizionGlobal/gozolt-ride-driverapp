@@ -37,6 +37,7 @@ class SocketService {
   final _onFoodGroceryOrderStatusController = StreamController<Map<String, dynamic>>.broadcast();
   final _onFoodGroceryPickupStatusController = StreamController<Map<String, dynamic>>.broadcast();
   final _onFoodGroceryChatController = StreamController<Map<String, dynamic>>.broadcast();
+  final _onComplianceEventController = StreamController<Map<String, dynamic>>.broadcast();
 
   Stream<Map<String, dynamic>> get onRideRequest => _onRideRequestController.stream;
   Stream<Map<String, dynamic>> get onRideStatusChanged =>
@@ -58,6 +59,7 @@ class SocketService {
   Stream<Map<String, dynamic>> get onFoodGroceryOrderStatus => _onFoodGroceryOrderStatusController.stream;
   Stream<Map<String, dynamic>> get onFoodGroceryPickupStatus => _onFoodGroceryPickupStatusController.stream;
   Stream<Map<String, dynamic>> get onFoodGroceryChatMessage => _onFoodGroceryChatController.stream;
+  Stream<Map<String, dynamic>> get onComplianceEvent => _onComplianceEventController.stream;
 
   bool _isFoodGroceryOnline = false;
   void setFoodGroceryOnline(bool value) {
@@ -225,6 +227,50 @@ class SocketService {
       }
     });
 
+    _socket!.on('driver:compliance:warning', (data) {
+      _log('[DriverSocket] Compliance warning received');
+      final map = data is Map<String, dynamic>
+          ? Map<String, dynamic>.from(data)
+          : data is Map
+              ? Map<String, dynamic>.from(data)
+              : <String, dynamic>{};
+      map['event'] = 'driver:compliance:warning';
+      _onComplianceEventController.add(map);
+    });
+
+    _socket!.on('driver:compliance:offline', (data) {
+      _log('[DriverSocket] Compliance forced offline received');
+      final map = data is Map<String, dynamic>
+          ? Map<String, dynamic>.from(data)
+          : data is Map
+              ? Map<String, dynamic>.from(data)
+              : <String, dynamic>{};
+      map['event'] = 'driver:compliance:offline';
+      _onComplianceEventController.add(map);
+    });
+
+    _socket!.on('driver:compliance:pending_offline', (data) {
+      _log('[DriverSocket] Compliance pending offline received');
+      final map = data is Map<String, dynamic>
+          ? Map<String, dynamic>.from(data)
+          : data is Map
+              ? Map<String, dynamic>.from(data)
+              : <String, dynamic>{};
+      map['event'] = 'driver:compliance:pending_offline';
+      _onComplianceEventController.add(map);
+    });
+
+    _socket!.on('driver:compliance:updated', (data) {
+      _log('[DriverSocket] Compliance updated received');
+      final map = data is Map<String, dynamic>
+          ? Map<String, dynamic>.from(data)
+          : data is Map
+              ? Map<String, dynamic>.from(data)
+              : <String, dynamic>{};
+      map['event'] = 'driver:compliance:updated';
+      _onComplianceEventController.add(map);
+    });
+
     _socket!.onDisconnect((reason) {
       _log('[DriverSocket] Disconnected: $reason');
     });
@@ -337,5 +383,6 @@ class SocketService {
     _onFoodGroceryOrderStatusController.close();
     _onFoodGroceryPickupStatusController.close();
     _onFoodGroceryChatController.close();
+    _onComplianceEventController.close();
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/socket_service.dart';
 import '../../../../core/providers/storage_provider.dart';
 import '../../../driver/presentation/providers/location_provider.dart';
+import '../../../driver/presentation/providers/driver_compliance_provider.dart';
 import '../../data/datasources/food_grocery_remote_datasource.dart';
 import '../../../partner_services/domain/models/partner_service_type.dart';
 import '../../../partner_services/presentation/providers/partner_availability_provider.dart';
@@ -95,6 +96,7 @@ class FoodGroceryDeliveryHomeNotifier
   StreamSubscription? _socketSub;
   StreamSubscription? _cancelSub;
   StreamSubscription? _statusSub;
+  StreamSubscription? _complianceSub;
   Timer? _syncTimer;
 
   FoodGroceryDeliveryHomeNotifier(
@@ -145,6 +147,15 @@ class FoodGroceryDeliveryHomeNotifier
         _handleRemoteCancellation(data);
       }
     });
+
+    _complianceSub = socket.onComplianceEvent.listen((data) {
+      if (data['event'] == 'driver:compliance:offline') {
+        socket.setFoodGroceryOnline(false);
+        _ref.read(locationUpdateProvider).stopTracking();
+        state = state.copyWith(isOnline: false);
+        _syncPartnerAvailability(false, state.selectedOrderServices);
+      }
+    });
   }
 
   void _handleRemoteCancellation(Map<String, dynamic> data) {
@@ -192,6 +203,7 @@ class FoodGroceryDeliveryHomeNotifier
   final Set<String> _recordedCompletedDeliveryIds = <String>{};
 
   Future<void> loadSummary() async {
+    _ref.read(driverComplianceProvider.notifier).fetchStatus();
     try {
       final ds = _ref.read(foodGroceryDriverDatasourceProvider);
       // Fetch combined Food + Grocery summary & active job
@@ -407,6 +419,7 @@ class FoodGroceryDeliveryHomeNotifier
             .read(incomingDeliveryRequestProvider(state.serviceType).notifier)
             .loadInitialOffer();
       }
+      _ref.read(driverComplianceProvider.notifier).fetchStatus();
     } catch (e) {
       state = state.copyWith(
         isUpdatingAvailability: false,
@@ -512,6 +525,7 @@ class FoodGroceryDeliveryHomeNotifier
     _socketSub?.cancel();
     _cancelSub?.cancel();
     _statusSub?.cancel();
+    _complianceSub?.cancel();
     super.dispose();
   }
 }
