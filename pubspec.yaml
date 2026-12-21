@@ -104,11 +104,11 @@ flutter:
 
 flutter_native_splash:
   color: "#FFFFFF"
-  color_dark: "#FFFFFF"
+  color_dark: "#0D1117"
   image: "assets/images/Gozolt_Driver_Splash_Icon.png"
   image_dark: "assets/images/Gozolt_Driver_Splash_Icon.png"
   android_12:
     color: "#FFFFFF"
-    color_dark: "#FFFFFF"
+    color_dark: "#0D1117"
     image: "assets/images/Gozolt_Driver_Splash_Icon.png"
     image_dark: "assets/images/Gozolt_Driver_Splash_Icon.png"
