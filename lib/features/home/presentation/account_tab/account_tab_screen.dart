@@ -1,8 +1,12 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../../../core/network/socket_service.dart';
+import '../../../../core/providers/dio_provider.dart';
+import '../../../../core/providers/storage_provider.dart';
 import '../../../../core/routing/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/constants/api_constants.dart';
@@ -12,6 +16,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../driver/presentation/providers/driver_provider.dart';
 import '../home_shell.dart';
 import '../widgets/bottom_nav_bar.dart';
+import 'screens/delete_account_screen.dart';
 import 'screens/help_center_screen.dart';
 import 'screens/privacy_screen.dart';
 import 'screens/profile_screen.dart';
@@ -307,13 +312,29 @@ class AccountTabScreen extends ConsumerWidget {
                     );
                   },
                 ),
-                _menuItem(
-                  context,
-                  icon: Icons.block_outlined,
-                  label: 'Request Deactivation',
-                  textColor: AppColors.error,
-                  onTap: () => _showDeactivationDialog(context),
-                ),
+                if (profile?.isFleetDriver == true)
+                  _menuItem(
+                    context,
+                    icon: Icons.block_outlined,
+                    label: 'Request Deactivation',
+                    textColor: AppColors.error,
+                    onTap: () => _showDeactivationDialog(context, ref),
+                  )
+                else
+                  _menuItem(
+                    context,
+                    icon: Icons.delete_forever_outlined,
+                    label: 'Delete Account',
+                    textColor: AppColors.error,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const DeleteAccountScreen(),
+                        ),
+                      );
+                    },
+                  ),
 
                 const SizedBox(height: 24),
 
@@ -554,77 +575,172 @@ class AccountTabScreen extends ConsumerWidget {
     );
   }
 
-  void _showDeactivationDialog(BuildContext context) {
+  void _showDeactivationDialog(BuildContext context, WidgetRef ref) {
+    bool isSubmitting = false;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        title: Text(
-          'Account Deactivation',
-          style: AppTextStyles.headlineSmall,
-          textAlign: TextAlign.center,
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'To deactivate your account, please contact your supplier directly.',
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.textMuted,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Text(
+            'Request Deactivation',
+            style: AppTextStyles.headlineSmall,
+            textAlign: TextAlign.center,
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'This will notify your fleet supplier to settle your pending earnings and remove your account. Your account will be set offline and signed out immediately.',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.textMuted,
+                ),
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Theme.of(context).brightness == Brightness.dark 
-                    ? AppColors.surfaceDark 
-                    : Colors.grey.shade50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Theme.of(context).dividerTheme.color ?? Colors.transparent,
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.surfaceDark
+                      : Colors.grey.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Theme.of(context).dividerTheme.color ??
+                        Colors.transparent,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      'GoZolt Support',
+                      style: AppTextStyles.titleSmall.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'support@gozolt.com.mt',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.primaryGold,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '+356 2131 0000',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.primaryGold,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              child: Column(
-                children: [
-                  Text(
-                    'GoZolt Support',
-                    style: AppTextStyles.titleSmall.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'support@gozolt.com.mt',
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: AppColors.primaryGold,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '+356 2131 0000',
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: AppColors.primaryGold,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
+              child: Text(
+                'Cancel',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 13),
               ),
+            ),
+            TextButton(
+              onPressed: isSubmitting
+                  ? null
+                  : () async {
+                      setDialogState(() => isSubmitting = true);
+                      try {
+                        final dio = ref.read(dioProvider);
+                        await dio.post(ApiConstants.driverRequestDeactivation);
+                      } catch (e) {
+                        String msg =
+                            'Failed to send deactivation request. Please try again.';
+                        if (e is DioException) {
+                          final data = e.response?.data;
+                          if (data is Map && data['message'] != null) {
+                            final m = data['message'];
+                            msg = m is List ? m.join(', ') : m.toString();
+                          }
+                        }
+                        if (ctx.mounted) {
+                          setDialogState(() => isSubmitting = false);
+                        }
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(msg)),
+                          );
+                        }
+                        return;
+                      }
+
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (!context.mounted) return;
+                      ref.read(socketServiceProvider).disconnect();
+                      await ref.read(secureStorageProvider).clearTokens();
+                      ref.invalidate(driverProfileProvider);
+                      await ref.read(authProvider.notifier).logout();
+
+                      if (!context.mounted) return;
+                      await showDialog<void>(
+                        context: context,
+                        barrierDismissible: false,
+                        builder: (doneCtx) => AlertDialog(
+                          backgroundColor:
+                              Theme.of(context).colorScheme.surface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          title: Text(
+                            'Request Sent',
+                            style: AppTextStyles.headlineSmall,
+                          ),
+                          content: Text(
+                            'Your deactivation request has been sent to your fleet supplier. Once your earnings are settled, your supplier will remove your account.',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? AppColors.textSecondary
+                                  : AppColors.textSecondaryLight,
+                            ),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () {
+                                Navigator.pop(doneCtx);
+                                context.go(RouteNames.welcome);
+                              },
+                              child: const Text(
+                                'OK',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+              style: TextButton.styleFrom(foregroundColor: AppColors.error),
+              child: isSubmitting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text(
+                      'Request Deactivation',
+                      style:
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Got it', style: TextStyle(color: AppColors.primaryGold)),
-          ),
-        ],
       ),
     );
   }
