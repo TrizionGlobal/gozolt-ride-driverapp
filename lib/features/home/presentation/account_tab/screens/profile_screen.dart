@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
+import '../../../../../core/providers/dio_provider.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../../../../core/constants/api_constants.dart';
@@ -495,8 +497,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 padding: const EdgeInsets.only(bottom: 12),
                                 child: _buildDocumentTile(
                                   _formatDocumentTitle(doc),
-                                  doc.status,
-                                  doc.fileUrl,
+                                  doc,
                                 ),
                               ),
                             )
@@ -672,16 +673,49 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return labels[key] ?? _formatVehicleTypeLabel(key);
   }
 
-  Widget _buildDocumentTile(String title, String rawStatus, String url) {
-    final status = rawStatus.trim().toUpperCase();
+  Widget _buildDocumentTile(String title, dynamic doc) {
+    final status = doc.status.toString().trim().toUpperCase();
+    final url = doc.fileUrl.toString();
+    final DateTime? expiresAt = doc.expiresAt as DateTime?;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final int? daysLeft = expiresAt != null
+        ? DateTime(expiresAt.year, expiresAt.month, expiresAt.day)
+            .difference(today)
+            .inDays
+        : null;
+
     final isVerified = status == 'APPROVED';
     final isRejected = status == 'REJECTED';
-    final statusColor = isVerified
-        ? AppColors.success
-        : (isRejected ? AppColors.error : AppColors.warning);
-    final statusLabel = isVerified
-        ? 'VERIFIED'
-        : (isRejected ? 'REJECTED' : 'PENDING');
+    final isExpired = status == 'EXPIRED' || (daysLeft != null && daysLeft < 0);
+    final isExpiringSoon = !isExpired && daysLeft != null && daysLeft <= 30;
+    final canReupload = isExpired || isRejected || isExpiringSoon;
+
+    final statusColor = isExpired || isRejected
+        ? AppColors.error
+        : (isVerified
+            ? (isExpiringSoon ? AppColors.warning : AppColors.success)
+            : AppColors.warning);
+    final statusLabel = isExpired
+        ? 'EXPIRED'
+        : isRejected
+            ? 'REJECTED'
+            : isVerified
+                ? (isExpiringSoon ? 'EXPIRING SOON' : 'VERIFIED')
+                : 'PENDING';
+
+    String? expirySubtitle;
+    if (expiresAt != null) {
+      final dateStr =
+          '${expiresAt.year}-${expiresAt.month.toString().padLeft(2, '0')}-${expiresAt.day.toString().padLeft(2, '0')}';
+      if (isExpired) {
+        expirySubtitle = 'Expired on $dateStr';
+      } else if (daysLeft != null && daysLeft <= 30) {
+        expirySubtitle = 'Expires on $dateStr ($daysLeft day${daysLeft == 1 ? '' : 's'} left)';
+      } else {
+        expirySubtitle = 'Expires: $dateStr';
+      }
+    }
 
     return GestureDetector(
       onTap: () async {
@@ -698,33 +732,234 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
-          border: Border.all(color: statusColor.withOpacity(0.3)),
+          border: Border.all(color: statusColor.withValues(alpha: 0.35)),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              isVerified
-                  ? Icons.verified_rounded
-                  : (isRejected ? Icons.cancel_rounded : Icons.pending_rounded),
-              color: statusColor,
+            Row(
+              children: [
+                Icon(
+                  isExpired || isRejected
+                      ? Icons.cancel_rounded
+                      : isVerified
+                          ? Icons.verified_rounded
+                          : Icons.pending_rounded,
+                  color: statusColor,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: AppTextStyles.bodyMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (expirySubtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          expirySubtitle,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            fontSize: 11,
+                            color: (isExpired || isExpiringSoon)
+                                ? statusColor
+                                : AppColors.textMuted,
+                            fontWeight: (isExpired || isExpiringSoon)
+                                ? FontWeight.w600
+                                : FontWeight.normal,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  statusLabel,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: statusColor,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 16),
-            Expanded(
+            if (canReupload) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _showReuploadDocumentDialog(
+                    docType: doc.type.toString(),
+                    title: title,
+                    requiresExpiry: expiresAt != null ||
+                        doc.type == 'DRIVING_LICENSE' ||
+                        doc.type == 'OPERATOR_LICENSE' ||
+                        doc.type == 'PUBLIC_LIABILITY_INSURANCE',
+                  ),
+                  icon: const Icon(Icons.upload_file_rounded, size: 16),
+                  label: const Text(
+                    'Re-upload Document',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primaryGold,
+                    side: BorderSide(
+                      color: AppColors.primaryGold.withValues(alpha: 0.6),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showReuploadDocumentDialog({
+    required String docType,
+    required String title,
+    required bool requiresExpiry,
+  }) async {
+    File? pickedFile;
+    DateTime? selectedExpiry;
+    bool isUploading = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Text('Re-upload $title', style: AppTextStyles.titleLarge),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              OutlinedButton.icon(
+                onPressed: isUploading
+                    ? null
+                    : () async {
+                        final picker = ImagePicker();
+                        final img = await picker.pickImage(
+                          source: ImageSource.gallery,
+                          imageQuality: 85,
+                        );
+                        if (img != null) {
+                          setDialogState(() {
+                            pickedFile = File(img.path);
+                          });
+                        }
+                      },
+                icon: const Icon(Icons.photo_library_outlined, size: 18),
+                label: Text(
+                  pickedFile != null
+                      ? pickedFile!.path.split('/').last
+                      : 'Choose Document Photo',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: isUploading
+                    ? null
+                    : () async {
+                        final now = DateTime.now();
+                        final picked = await showDatePicker(
+                          context: ctx,
+                          initialDate: now.add(const Duration(days: 365)),
+                          firstDate: now,
+                          lastDate: DateTime(now.year + 15),
+                        );
+                        if (picked != null) {
+                          setDialogState(() {
+                            selectedExpiry = picked;
+                          });
+                        }
+                      },
+                icon: const Icon(Icons.calendar_today_outlined, size: 16),
+                label: Text(
+                  selectedExpiry != null
+                      ? 'Expiry: ${selectedExpiry!.year}-${selectedExpiry!.month.toString().padLeft(2, '0')}-${selectedExpiry!.day.toString().padLeft(2, '0')}'
+                      : (requiresExpiry
+                          ? 'Select New Expiry Date *'
+                          : 'Expiry Date (Optional)'),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: isUploading ? null : () => Navigator.pop(ctx),
               child: Text(
-                title,
-                style: AppTextStyles.bodyMedium,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                'Cancel',
+                style: TextStyle(color: AppColors.textMuted),
               ),
             ),
-            Text(
-              statusLabel,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                color: statusColor,
+            ElevatedButton(
+              onPressed: isUploading
+                  ? null
+                  : () async {
+                      if (pickedFile == null) {
+                        _showSnackBar('Please choose a document photo', isError: true);
+                        return;
+                      }
+                      if (requiresExpiry && selectedExpiry == null) {
+                        _showSnackBar('Please select the new expiry date', isError: true);
+                        return;
+                      }
+                      setDialogState(() => isUploading = true);
+                      try {
+                        final dio = ref.read(dioProvider);
+                        final formData = FormData.fromMap({
+                          'file': await MultipartFile.fromFile(
+                            pickedFile!.path,
+                            filename: pickedFile!.path.split('/').last,
+                          ),
+                          'type': docType,
+                          'entityType': 'DRIVER',
+                          if (selectedExpiry != null)
+                            'expiresAt': selectedExpiry!.toIso8601String(),
+                        });
+                        await dio.post('/documents/upload', data: formData);
+                        ref.invalidate(driverProfileProvider);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (mounted) {
+                          _showSnackBar('Document re-uploaded for review');
+                        }
+                      } catch (e) {
+                        setDialogState(() => isUploading = false);
+                        if (mounted) {
+                          _showSnackBar(
+                            'Failed to upload document. Please try again.',
+                            isError: true,
+                          );
+                        }
+                      }
+                    },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryGold,
+                foregroundColor: AppColors.backgroundDark,
               ),
+              child: isUploading
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Upload'),
             ),
           ],
         ),
