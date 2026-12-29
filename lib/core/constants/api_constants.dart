@@ -5,7 +5,7 @@ abstract final class ApiConstants {
   // ── Config ──────────────────────────────────────────────
   static const String appVersion = '/config/app-version';
 
-  // ── Base URL ───────────────────────────────────────────
+  /// ── Base URL ───────────────────────────────────────────
   static const bool useLocal = false;
 
   static const String baseUrl = useLocal 
