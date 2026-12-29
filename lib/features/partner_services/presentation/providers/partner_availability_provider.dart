@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/socket_service.dart';
@@ -109,7 +110,20 @@ class PartnerAvailabilityNotifier
         );
       }
       _ref.read(socketServiceProvider).setFoodGroceryOnline(value);
-    } catch (_) {}
+    } catch (e) {
+      String msg = 'Unable to update availability. Please try again.';
+      if (e is DioException) {
+        final data = e.response?.data;
+        if (data is Map && data['message'] != null) {
+          msg = data['message'].toString();
+        }
+      }
+      state = state.copyWith(
+        isUpdating: false,
+        errorMessage: msg,
+      );
+      return false;
+    }
 
     state = state.copyWith(
       allServicesOnline: value,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/socket_service.dart';
@@ -380,6 +381,16 @@ class FoodGroceryDeliveryHomeNotifier
       return;
     }
 
+    if (value) {
+      final compliance = _ref.read(driverComplianceProvider);
+      if (compliance.hasExpiredDocuments) {
+        state = state.copyWith(
+          errorMessage: compliance.expiredDocumentsMessage,
+        );
+        return;
+      }
+    }
+
     state = state.copyWith(
       isUpdatingAvailability: true,
       clearError: true,
@@ -421,9 +432,17 @@ class FoodGroceryDeliveryHomeNotifier
       }
       _ref.read(driverComplianceProvider.notifier).fetchStatus();
     } catch (e) {
+      String msg = 'Unable to update availability. Please try again.';
+      if (e is DioException) {
+        final data = e.response?.data;
+        if (data is Map && data['message'] != null) {
+          msg = data['message'].toString();
+        }
+      }
+      _ref.read(driverComplianceProvider.notifier).fetchStatus();
       state = state.copyWith(
         isUpdatingAvailability: false,
-        errorMessage: 'Unable to update availability. Please try again.',
+        errorMessage: msg,
       );
     }
   }

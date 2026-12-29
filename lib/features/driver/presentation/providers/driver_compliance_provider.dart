@@ -8,6 +8,26 @@ import '../../../../core/network/socket_service.dart';
 import '../../../../core/providers/dio_provider.dart';
 import 'driver_status_provider.dart';
 
+class ExpiredDocumentInfo {
+  const ExpiredDocumentInfo({
+    required this.type,
+    required this.label,
+    required this.expiresAt,
+  });
+
+  final String type;
+  final String label;
+  final String expiresAt;
+
+  factory ExpiredDocumentInfo.fromMap(Map<String, dynamic> map) {
+    return ExpiredDocumentInfo(
+      type: map['type']?.toString() ?? '',
+      label: map['label']?.toString() ?? 'Document',
+      expiresAt: map['expiresAt']?.toString() ?? '',
+    );
+  }
+}
+
 class ComplianceAlert {
   const ComplianceAlert({
     required this.event,
@@ -42,6 +62,8 @@ class DriverComplianceState {
     this.restRemainingSeconds = 0,
     this.requireFreshSelfie = false,
     this.pendingOfflineReason,
+    this.hasExpiredDocuments = false,
+    this.expiredDocuments = const [],
     this.latestAlert,
   });
 
@@ -63,12 +85,23 @@ class DriverComplianceState {
   final int restRemainingSeconds;
   final bool requireFreshSelfie;
   final String? pendingOfflineReason;
+  final bool hasExpiredDocuments;
+  final List<ExpiredDocumentInfo> expiredDocuments;
   final ComplianceAlert? latestAlert;
 
   bool get isBlockedFromGoingOnline =>
+      hasExpiredDocuments ||
       breakPendingStart ||
       (breakRequired && breakRemainingSeconds > 0) ||
       (restRequired && restRemainingSeconds > 0);
+
+  String get expiredDocumentsMessage {
+    if (expiredDocuments.isEmpty) {
+      return 'One or more of your documents have expired. Please re-upload your updated document before going online.';
+    }
+    final names = expiredDocuments.map((d) => d.label).join(', ');
+    return 'Your $names ${expiredDocuments.length == 1 ? 'has' : 'have'} expired. Please re-upload your updated document before going online.';
+  }
 
   DriverComplianceState copyWith({
     bool? isOnline,
@@ -93,6 +126,8 @@ class DriverComplianceState {
     bool? requireFreshSelfie,
     String? pendingOfflineReason,
     bool clearPendingOfflineReason = false,
+    bool? hasExpiredDocuments,
+    List<ExpiredDocumentInfo>? expiredDocuments,
     ComplianceAlert? latestAlert,
     bool clearAlert = false,
   }) {
@@ -124,6 +159,8 @@ class DriverComplianceState {
       pendingOfflineReason: clearPendingOfflineReason
           ? null
           : pendingOfflineReason ?? this.pendingOfflineReason,
+      hasExpiredDocuments: hasExpiredDocuments ?? this.hasExpiredDocuments,
+      expiredDocuments: expiredDocuments ?? this.expiredDocuments,
       latestAlert: clearAlert ? null : latestAlert ?? this.latestAlert,
     );
   }
@@ -223,6 +260,13 @@ class DriverComplianceNotifier extends StateNotifier<DriverComplianceState> {
       requireFreshSelfie: data['requireFreshSelfie'] as bool? ?? false,
       pendingOfflineReason: data['pendingOfflineReason'] as String?,
       clearPendingOfflineReason: data['pendingOfflineReason'] == null,
+      hasExpiredDocuments: data['hasExpiredDocuments'] as bool? ?? false,
+      expiredDocuments: (data['expiredDocuments'] as List<dynamic>?)
+              ?.whereType<Map>()
+              .map((e) =>
+                  ExpiredDocumentInfo.fromMap(Map<String, dynamic>.from(e)))
+              .toList() ??
+          const [],
     );
 
     _ensureTicker();
