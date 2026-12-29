@@ -362,7 +362,7 @@ class AccountTabScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 Center(
                   child: Text(
-                    'Gozolt Driver v1.0.2',
+                    'Gozolt Driver v1.0.3',
                     style: AppTextStyles.labelSmall.copyWith(
                       color: AppColors.textMuted,
                       fontSize: 10,
