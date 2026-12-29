@@ -78,6 +78,7 @@ abstract final class ApiConstants {
 
   // Data export
   static const String driverExport = '/drivers/me/export';
+  static const String driverRequestDeactivation = '/drivers/me/request-deactivation';
 
   // Wallet actions
   static const String driverWalletAddMoney = '/drivers/me/wallet/add-money';

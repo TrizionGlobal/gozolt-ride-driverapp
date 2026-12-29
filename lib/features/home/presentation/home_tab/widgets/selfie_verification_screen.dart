@@ -182,220 +182,237 @@ class _SelfieVerificationScreenState extends ConsumerState<SelfieVerificationScr
   Widget build(BuildContext context) {
     return Container(
       height: MediaQuery.of(context).size.height *
-          (widget.showServiceSelection ? 0.84 : 0.75),
+          (widget.showServiceSelection ? 0.68 : 0.58),
       decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark 
-          ? AppColors.backgroundPrimary 
-          : Theme.of(context).cardColor,
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.backgroundPrimary
+            : Theme.of(context).cardColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-      child: Column(
-        children: [
-          // Handle bar
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.textMuted.withOpacity(0.3),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 24),
-          // Title
-          Text(
-            'Selfie Verification',
-            style: AppTextStyles.headlineMedium.copyWith(
-                color: Theme.of(context).textTheme.headlineMedium?.color,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Take a selfie to verify your identity before going online',
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: Theme.of(context).textTheme.bodyMedium?.color,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          if (widget.showServiceSelection) ...[
-            const SizedBox(height: 16),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Receive orders for (select one or both)',
-                style: AppTextStyles.bodySmall.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).textTheme.bodyMedium?.color,
-                ),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            // Handle bar
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.textMuted.withOpacity(0.3),
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
+            // Title
+            Text(
+              'Selfie Verification',
+              style: AppTextStyles.titleLarge.copyWith(
+                fontSize: 20,
+                color: Theme.of(context).textTheme.headlineMedium?.color,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'Take a selfie to verify your identity before going online',
+                maxLines: 1,
+                style: AppTextStyles.bodySmall.copyWith(
+                  fontSize: 12.5,
+                  color: Theme.of(context).textTheme.bodyMedium?.color,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            if (widget.showServiceSelection) ...[
+              const SizedBox(height: 14),
+              Center(
+                child: Text(
+                  'Receive orders for (select one or both)',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).textTheme.bodyMedium?.color,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  if (widget.availableServices == null ||
+                      widget.availableServices!
+                          .contains(PartnerServiceType.foodDelivery))
+                    Expanded(
+                      child: _SelfieServiceChip(
+                        label: 'Food',
+                        icon: Icons.restaurant_rounded,
+                        selected: _selectedServices
+                            .contains(PartnerServiceType.foodDelivery),
+                        onTap: () =>
+                            _toggleService(PartnerServiceType.foodDelivery),
+                      ),
+                    ),
+                  if ((widget.availableServices == null ||
+                          widget.availableServices!
+                              .contains(PartnerServiceType.foodDelivery)) &&
+                      (widget.availableServices == null ||
+                          widget.availableServices!
+                              .contains(PartnerServiceType.groceryDelivery)))
+                    const SizedBox(width: 10),
+                  if (widget.availableServices == null ||
+                      widget.availableServices!
+                          .contains(PartnerServiceType.groceryDelivery))
+                    Expanded(
+                      child: _SelfieServiceChip(
+                        label: 'Grocery',
+                        icon: Icons.shopping_basket_rounded,
+                        selected: _selectedServices
+                            .contains(PartnerServiceType.groceryDelivery),
+                        onTap: () =>
+                            _toggleService(PartnerServiceType.groceryDelivery),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            const Spacer(),
+            // Image preview area
+            Container(
+              width: 164,
+              height: 164,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Theme.of(context).colorScheme.surface,
+                border: Border.all(
+                  color: AppColors.primaryGold.withOpacity(0.35),
+                  width: 2.5,
+                ),
+              ),
+              child: ClipOval(
+                child: _capturedImage != null
+                    ? Image.file(
+                        File(_capturedImage!.path),
+                        fit: BoxFit.cover,
+                        width: 164,
+                        height: 164,
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.camera_alt_rounded,
+                            size: 40,
+                            color: AppColors.textMuted,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'No photo',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              fontSize: 12,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+            const Spacer(),
+            // Buttons Row
             Row(
               children: [
-                if (widget.availableServices == null ||
-                    widget.availableServices!
-                        .contains(PartnerServiceType.foodDelivery))
-                  Expanded(
-                    child: _SelfieServiceChip(
-                      label: 'Food',
-                      icon: Icons.restaurant_rounded,
-                      selected: _selectedServices
-                          .contains(PartnerServiceType.foodDelivery),
-                      onTap: () =>
-                          _toggleService(PartnerServiceType.foodDelivery),
+                // Left Button (Cancel or Retake)
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      if (_capturedImage == null) {
+                        Navigator.pop(context);
+                      } else {
+                        setState(() => _capturedImage = null);
+                      }
+                    },
+                    child: Container(
+                      height: 38,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(19),
+                        border: Border.all(
+                          color: Theme.of(context).textTheme.bodyMedium?.color ??
+                              Colors.grey,
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Center(
+                        child: Text(
+                          _capturedImage == null ? 'Cancel' : 'Retake',
+                          style: AppTextStyles.titleSmall.copyWith(
+                            fontSize: 13,
+                            color:
+                                Theme.of(context).textTheme.bodyMedium?.color ??
+                                    Colors.grey,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                if ((widget.availableServices == null ||
-                        widget.availableServices!
-                            .contains(PartnerServiceType.foodDelivery)) &&
-                    (widget.availableServices == null ||
-                        widget.availableServices!
-                            .contains(PartnerServiceType.groceryDelivery)))
-                  const SizedBox(width: 10),
-                if (widget.availableServices == null ||
-                    widget.availableServices!
-                        .contains(PartnerServiceType.groceryDelivery))
-                  Expanded(
-                    child: _SelfieServiceChip(
-                      label: 'Grocery',
-                      icon: Icons.shopping_basket_rounded,
-                      selected: _selectedServices
-                          .contains(PartnerServiceType.groceryDelivery),
-                      onTap: () =>
-                          _toggleService(PartnerServiceType.groceryDelivery),
+                ),
+                const SizedBox(width: 10),
+
+                // Right Button (Take Selfie or Submit)
+                Expanded(
+                  flex: 2,
+                  child: GestureDetector(
+                    onTap: _capturedImage == null
+                        ? _takeSelfie
+                        : (_isSubmitting ? null : _submit),
+                    child: Container(
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryGold,
+                        borderRadius: BorderRadius.circular(19),
+                      ),
+                      child: Center(
+                        child: _isSubmitting
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.backgroundDark,
+                                ),
+                              )
+                            : Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (_capturedImage == null) ...[
+                                    const Icon(
+                                      Icons.camera_alt,
+                                      color: AppColors.backgroundDark,
+                                      size: 16,
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  Text(
+                                    _capturedImage == null
+                                        ? 'Take Selfie'
+                                        : 'Submit',
+                                    style: AppTextStyles.titleSmall.copyWith(
+                                      fontSize: 13,
+                                      color: AppColors.backgroundDark,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ),
                     ),
                   ),
+                ),
               ],
             ),
           ],
-          const Spacer(),
-          // Image preview area
-          Container(
-            width: 200,
-            height: 200,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-                color: Theme.of(context).colorScheme.surface,
-              border: Border.all(
-                color: AppColors.primaryGold.withOpacity(0.3),
-                width: 3,
-              ),
-            ),
-            child: ClipOval(
-              child: _capturedImage != null
-                  ? Image.file(
-                      File(_capturedImage!.path),
-                      fit: BoxFit.cover,
-                      width: 200,
-                      height: 200,
-                    )
-                  : Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.camera_alt_rounded,
-                          size: 48,
-                          color: AppColors.textMuted,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'No photo',
-                          style: AppTextStyles.bodySmall.copyWith(
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-          ),
-          const Spacer(),
-          // Buttons Row
-          Row(
-            children: [
-              // Left Button (Cancel or Retake)
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    if (_capturedImage == null) {
-                      Navigator.pop(context);
-                    } else {
-                      setState(() => _capturedImage = null);
-                    }
-                  },
-                  child: Container(
-                    height: 52,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(26),
-                      border: Border.all(
-                        color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey,
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Center(
-                      child: Text(
-                        _capturedImage == null ? 'Cancel' : 'Retake',
-                        style: AppTextStyles.titleMedium.copyWith(
-                          color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              
-              // Right Button (Take Selfie or Submit)
-              Expanded(
-                flex: 2,
-                child: GestureDetector(
-                  onTap: _capturedImage == null
-                      ? _takeSelfie
-                      : (_isSubmitting ? null : _submit),
-                  child: Container(
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryGold,
-                      borderRadius: BorderRadius.circular(26),
-                    ),
-                    child: Center(
-                      child: _isSubmitting
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.backgroundDark,
-                              ),
-                            )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                if (_capturedImage == null) ...[
-                                  const Icon(
-                                    Icons.camera_alt,
-                                    color: AppColors.backgroundDark,
-                                    size: 20,
-                                  ),
-                                  const SizedBox(width: 8),
-                                ],
-                                Text(
-                                  _capturedImage == null ? 'Take Selfie' : 'Submit',
-                                  style: AppTextStyles.titleMedium.copyWith(
-                                    color: AppColors.backgroundDark,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -421,12 +438,12 @@ class _SelfieServiceChip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: selected
               ? AppColors.primaryGold
               : (isDark ? const Color(0xFF1F2430) : const Color(0xFFF3F4F6)),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: selected
                 ? AppColors.primaryGold
@@ -438,7 +455,7 @@ class _SelfieServiceChip extends StatelessWidget {
           children: [
             Icon(
               icon,
-              size: 16,
+              size: 15,
               color: selected
                   ? const Color(0xFF04213C)
                   : (isDark ? AppColors.textSecondary : AppColors.textSecondaryLight),
@@ -447,6 +464,7 @@ class _SelfieServiceChip extends StatelessWidget {
             Text(
               label,
               style: AppTextStyles.bodySmall.copyWith(
+                fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 color: selected
                     ? const Color(0xFF04213C)
@@ -458,7 +476,7 @@ class _SelfieServiceChip extends StatelessWidget {
               selected
                   ? Icons.check_circle_rounded
                   : Icons.radio_button_unchecked_rounded,
-              size: 15,
+              size: 14,
               color: selected
                   ? const Color(0xFF04213C)
                   : (isDark ? AppColors.textMuted : AppColors.textSecondaryLight),

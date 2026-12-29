@@ -67,6 +67,7 @@ class DriverDocument {
   final String status;
   final String fileUrl;
   final String? uploadedName;
+  final DateTime? expiresAt;
 
   const DriverDocument({
     required this.id,
@@ -74,15 +75,18 @@ class DriverDocument {
     required this.status,
     required this.fileUrl,
     this.uploadedName,
+    this.expiresAt,
   });
 
   factory DriverDocument.fromJson(Map<String, dynamic> json) {
+    final rawExpiry = json['expiresAt'] as String?;
     return DriverDocument(
       id: json['id'] as String? ?? '',
       type: json['type'] as String? ?? 'UNKNOWN',
       status: json['status'] as String? ?? 'PENDING',
       fileUrl: json['fileUrl'] as String? ?? '',
       uploadedName: json['uploadedName'] as String?,
+      expiresAt: rawExpiry != null ? DateTime.tryParse(rawExpiry) : null,
     );
   }
 }

@@ -38,6 +38,30 @@ class GoOnlineButton extends ConsumerWidget {
     if (goingOnline) {
       final compliance = ref.read(driverComplianceProvider);
       if (compliance.isBlockedFromGoingOnline) {
+        if (compliance.hasExpiredDocuments && context.mounted) {
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, color: Color(0xFFE53935)),
+                  SizedBox(width: 8),
+                  Expanded(child: Text('Document Expired')),
+                ],
+              ),
+              content: Text(
+                '${compliance.expiredDocumentsMessage}\n\nPlease update your document in Account → Driver Profile → Verification Documents.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('OK'),
+                ),
+              ],
+            ),
+          );
+          return;
+        }
         final msg = compliance.restRequired
             ? 'Rest Period Active. You can resume at ${compliance.restUntil != null ? DriverComplianceNotifier.formatResumeDateTime(compliance.restUntil!) : DriverComplianceNotifier.formatCountdown(compliance.restRemainingSeconds)}.'
             : compliance.breakPendingStart
@@ -101,8 +125,31 @@ class GoOnlineButton extends ConsumerWidget {
                     try {
                       final storage = ref.read(secureStorageProvider);
                       final token = await storage.getAccessToken();
-                      await ref.read(driverStatusProvider.notifier).goOnline(token: token);
-                      await ref.read(driverComplianceProvider.notifier).fetchStatus();
+                      final ok = await ref
+                          .read(driverStatusProvider.notifier)
+                          .goOnline(token: token);
+                      await ref
+                          .read(driverComplianceProvider.notifier)
+                          .fetchStatus();
+                      if (!ok && context.mounted) {
+                        final updatedCompliance =
+                            ref.read(driverComplianceProvider);
+                        final displayMsg = updatedCompliance.hasExpiredDocuments
+                            ? updatedCompliance.expiredDocumentsMessage
+                            : 'Unable to go online. Please check your selfie verification or documents.';
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(displayMsg),
+                              backgroundColor: const Color(0xFFE53935),
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          );
+                      }
                     } catch (e) {
                       if (context.mounted) {
                         final message = e.toString().toLowerCase();

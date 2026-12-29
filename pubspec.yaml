@@ -1,7 +1,7 @@
 name: gozolt_driver
 description: "Gozolt Driver App - Born in Malta, Loved by Europe"
 publish_to: 'none'
-version: 1.0.2+32
+version: 1.0.3+32
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -104,11 +104,11 @@ flutter:
 
 flutter_native_splash:
   color: "#FFFFFF"
-  color_dark: "#FFFFFF"
+  color_dark: "#0D1117"
   image: "assets/images/Gozolt_Driver_Splash_Icon.png"
   image_dark: "assets/images/Gozolt_Driver_Splash_Icon.png"
   android_12:
     color: "#FFFFFF"
-    color_dark: "#FFFFFF"
+    color_dark: "#0D1117"
     image: "assets/images/Gozolt_Driver_Splash_Icon.png"
     image_dark: "assets/images/Gozolt_Driver_Splash_Icon.png"

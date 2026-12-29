@@ -12,6 +12,17 @@ class DriverComplianceBanner extends ConsumerWidget {
     final compliance = ref.watch(driverComplianceProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    if (compliance.hasExpiredDocuments) {
+      return _BannerCard(
+        icon: Icons.description_outlined,
+        accentColor: const Color(0xFFE53935),
+        title: 'Document Expired',
+        subtitle:
+            '${compliance.expiredDocumentsMessage}\n\nGo to Account → Driver Profile → Verification Documents to re-upload.',
+        isDark: isDark,
+      );
+    }
+
     if (compliance.restRequired && compliance.restRemainingSeconds > 0) {
       final resumeText = compliance.restUntil != null
           ? 'You can resume work at:\n${DriverComplianceNotifier.formatResumeDateTime(compliance.restUntil!)} (${DriverComplianceNotifier.formatCountdown(compliance.restRemainingSeconds)})'
